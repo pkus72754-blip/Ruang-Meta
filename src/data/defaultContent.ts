@@ -14,7 +14,7 @@ import {
 } from '../types/classroom';
 
 export const TEACHER_DEFAULT_PIN = 'bajuri39';
-export const DEFAULT_STUDENT_TOKEN = '';
+export const DEFAULT_STUDENT_TOKEN = 'META2026';
 export const DEFAULT_CLASSROOM_NAME = 'Kelas XI IPA · SMA Pak GuruAI';
 
 export const MATERIAL_ROOM_OPTIONS: {

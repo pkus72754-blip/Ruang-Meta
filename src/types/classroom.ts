@@ -245,3 +245,32 @@ export interface RoomHotspot {
   bonusTitle?: string;
   bonusSubtitle?: string;
 }
+
+export interface ParticipantPresence {
+  id: string;
+  name: string;
+  className: string;
+  role: UserRole;
+  avatarId: string;
+  roomId: RoomId;
+  x: number;
+  y: number;
+  facingX: number;
+  facingY: number;
+  isMoving: boolean;
+  xp: number;
+  tokenGroup: string;
+  lastActiveAt: number;
+}
+
+export interface EcosystemMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderRole: UserRole;
+  className: string;
+  text: string;
+  tokenGroup: string;
+  roomId: RoomId;
+  timestamp: number;
+}

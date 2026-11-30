@@ -535,8 +535,10 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
   const handleSaveStudentToken = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = tokenInput.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    if (cleaned.length > 0 && cleaned.length < 4) {
-      setTokenError('Kode token minimal 4 karakter huruf/angka (atau kosongkan untuk menonaktifkan).');
+    if (cleaned.length < 4) {
+      setTokenError(
+        'Kode Token wajib aktif dan minimal 4 karakter (huruf/angka).'
+      );
       return;
     }
     setTokenError('');
@@ -544,23 +546,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
     try {
       await onUpdateSettings(classroomName, teacherPin, cleaned);
       setTokenInput(cleaned);
-      notify(
-        cleaned
-          ? `Token Siswa "${cleaned}" disimpan!`
-          : 'Token Siswa dinonaktifkan (akses terbuka).'
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleDisableStudentToken = async () => {
-    setTokenError('');
-    setIsSaving(true);
-    try {
-      await onUpdateSettings(classroomName, teacherPin, '');
-      setTokenInput('');
-      notify('Token Siswa dinonaktifkan (akses terbuka).');
+      notify(`Token Siswa "${cleaned}" aktif dan disimpan!`);
     } finally {
       setIsSaving(false);
     }
@@ -1563,8 +1549,8 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {studentToken
-                        ? `Aktif: Siswa harus memasukkan token "${studentToken}" di Halaman Depan untuk masuk.`
-                        : 'Belum diaktifkan: Siswa dapat masuk langsung tanpa token. Isi atau buat token untuk mengunci kelas.'}
+                        ? `Wajib Aktif: Hanya siswa yang memasukkan token "${studentToken}" di Halaman Depan yang dapat masuk ke ekosistem Ruang Meta.`
+                        : 'Token wajib dibuat terlebih dahulu (minimal 4 karakter) sebelum siswa dapat masuk ke Ruang Meta.'}
                     </p>
                   </div>
                   {studentToken && (
@@ -1583,6 +1569,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
                   <input
                     type="text"
                     maxLength={24}
+                    required
                     value={tokenInput}
                     onChange={(e) =>
                       setTokenInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
@@ -1595,7 +1582,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
                     onClick={handleGenerateRandomToken}
                     className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
                   >
-                    🎲 Buat Acak
+                    Acak Token
                   </button>
                   <button
                     type="submit"
@@ -1610,19 +1597,6 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
                   <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
                     {tokenError}
                   </p>
-                )}
-
-                {studentToken && (
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={handleDisableStudentToken}
-                      className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                    >
-                      Nonaktifkan Token (Izinkan Masuk Tanpa Token)
-                    </button>
-                  </div>
                 )}
               </form>
 

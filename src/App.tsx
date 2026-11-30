@@ -3,6 +3,7 @@ import { ClassroomCanvas } from './components/ClassroomCanvas';
 import { CoverScreen } from './components/CoverScreen';
 import { ClassroomHUD } from './components/hud/ClassroomHUD';
 import { XpToast } from './components/hud/XpToast';
+import { EcosystemModal } from './components/modals/EcosystemModal';
 import { ImportPackageModal } from './components/modals/ImportPackageModal';
 import { MaterialBoardModal } from './components/modals/MaterialBoardModal';
 import { QuickMenuModal } from './components/modals/QuickMenuModal';
@@ -31,15 +32,20 @@ import {
   deleteQuizQuestionFromDb,
   deleteStudentScoreFromDb,
   initFirebaseService,
+  removePresenceFromDb,
   replaceAllClassDataInDb,
   saveSettingsToDb,
   saveStudentScoreToDb,
   seedStarterDataIfNeeded,
+  sendEcosystemMessageToDb,
+  subscribeEcosystemMessages,
   subscribeMaterials,
+  subscribePresence,
   subscribeQuizQuestions,
   subscribeSettings,
   subscribeStudentScores,
   upsertMaterialToDb,
+  upsertPresenceToDb,
   upsertQuizQuestionToDb,
 } from './services/firebase';
 import {
@@ -47,8 +53,10 @@ import {
   ClassPackagePayload,
   DatabaseConfigSource,
   DatabaseMode,
+  EcosystemMessage,
   LearningRoomId,
   MaterialRoomTarget,
+  ParticipantPresence,
   QuizHistoryEntry,
   QuizQuestion,
   RoomHotspot,
@@ -64,6 +72,7 @@ type ScreenState = 'cover' | 'classroom';
 type OpenModal =
   | ZoneId
   | 'room-hub'
+  | 'ecosystem'
   | 'quick'
   | 'settings'
   | 'import'
@@ -124,9 +133,43 @@ export default function App() {
     const saved = loadFromStorage<string>(STORAGE_KEYS.teacherPin, TEACHER_DEFAULT_PIN);
     return saved === '1234' ? TEACHER_DEFAULT_PIN : saved;
   });
-  const [studentToken, setStudentToken] = useState<string>(() =>
-    loadFromStorage<string>(STORAGE_KEYS.studentToken, DEFAULT_STUDENT_TOKEN)
-  );
+  const [studentToken, setStudentToken] = useState<string>(() => {
+    const saved = loadFromStorage<string>(STORAGE_KEYS.studentToken, DEFAULT_STUDENT_TOKEN);
+    return (saved || DEFAULT_STUDENT_TOKEN).trim().toUpperCase();
+  });
+
+  // Unique per-tab session participant ID for shared Ruang Meta ecosystem
+  const [participantId] = useState<string>(() => {
+    try {
+      const existing = sessionStorage.getItem('kbm_participant_id_v1');
+      if (existing) return existing;
+      const created = `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      sessionStorage.setItem('kbm_participant_id_v1', created);
+      return created;
+    } catch {
+      return `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+  });
+  const [rawParticipants, setRawParticipants] = useState<ParticipantPresence[]>([]);
+  const [ecosystemMessages, setEcosystemMessages] = useState<EcosystemMessage[]>([]);
+  const [presenceTick, setPresenceTick] = useState(() => Date.now());
+  const localMotionRef = useRef<{
+    x: number;
+    y: number;
+    facingX: number;
+    facingY: number;
+    isMoving: boolean;
+    roomId: RoomId;
+  }>({
+    x: 490,
+    y: 575,
+    facingX: 0,
+    facingY: -1,
+    isMoving: false,
+    roomId: 'kelas',
+  });
+  const broadcastRef = useRef<BroadcastChannel | null>(null);
+  const knownPeerIdsRef = useRef<Set<string>>(new Set());
 
   const [activeZoneId, setActiveZoneId] = useState<ZoneId | null>(null);
   const [activeHotspot, setActiveHotspot] = useState<RoomHotspot | null>(null);
@@ -263,21 +306,25 @@ export default function App() {
       const uSettings = subscribeSettings((settingsDoc) => {
         if (settingsDoc && !cancelled) {
           if (settingsDoc.classroomName) setClassroomName(settingsDoc.classroomName);
-          const normalizedToken = (settingsDoc.studentToken || '').trim().toUpperCase();
-          setStudentToken(normalizedToken);
+          const rawToken = (settingsDoc.studentToken || '').trim().toUpperCase();
+          const activeTokenValue = rawToken || DEFAULT_STUDENT_TOKEN;
+          setStudentToken(activeTokenValue);
+
+          const needsPinMigration = settingsDoc.teacherPin === '1234';
+          const needsTokenMigration = !rawToken;
           if (settingsDoc.teacherPin) {
-            if (settingsDoc.teacherPin === '1234') {
-              setTeacherPin(TEACHER_DEFAULT_PIN);
-              void saveSettingsToDb({
-                classroomName: settingsDoc.classroomName || DEFAULT_CLASSROOM_NAME,
-                teacherPin: TEACHER_DEFAULT_PIN,
-                studentToken: normalizedToken,
-                seeded: true,
-                updatedAt: Date.now(),
-              });
-            } else {
-              setTeacherPin(settingsDoc.teacherPin);
-            }
+            setTeacherPin(needsPinMigration ? TEACHER_DEFAULT_PIN : settingsDoc.teacherPin);
+          }
+          if (needsPinMigration || needsTokenMigration) {
+            void saveSettingsToDb({
+              classroomName: settingsDoc.classroomName || DEFAULT_CLASSROOM_NAME,
+              teacherPin: needsPinMigration
+                ? TEACHER_DEFAULT_PIN
+                : settingsDoc.teacherPin || TEACHER_DEFAULT_PIN,
+              studentToken: activeTokenValue,
+              seeded: true,
+              updatedAt: Date.now(),
+            });
           }
         }
       }, handleSnapshotError);
@@ -410,6 +457,260 @@ export default function App() {
     [profile.name, pushToast]
   );
 
+  // --- Shared Ruang Meta Ecosystem Sync (Firestore Real-Time + BroadcastChannel Fallback) ---
+  const activeTokenGroup = useMemo(
+    () => (studentToken || DEFAULT_STUDENT_TOKEN).trim().toUpperCase() || DEFAULT_STUDENT_TOKEN,
+    [studentToken]
+  );
+
+  const buildSelfPresence = useCallback((): ParticipantPresence => {
+    const m = localMotionRef.current;
+    return {
+      id: participantId,
+      name: profile.name,
+      className: profile.className,
+      role: profile.role,
+      avatarId: profile.avatarId,
+      roomId: m.roomId,
+      x: m.x,
+      y: m.y,
+      facingX: m.facingX,
+      facingY: m.facingY,
+      isMoving: m.isMoving,
+      xp: studentXp,
+      tokenGroup: activeTokenGroup,
+      lastActiveAt: Date.now(),
+    };
+  }, [activeTokenGroup, participantId, profile.avatarId, profile.className, profile.name, profile.role, studentXp]);
+
+  const publishPresence = useCallback(
+    (override?: Partial<ParticipantPresence>) => {
+      if (screen !== 'classroom') return;
+      const payload: ParticipantPresence = {
+        ...buildSelfPresence(),
+        ...override,
+        lastActiveAt: Date.now(),
+      };
+      if (dbMode === 'online') {
+        void upsertPresenceToDb(payload);
+      } else {
+        try {
+          const storageKey = `kbm_local_presence_${activeTokenGroup}`;
+          const existing = loadFromStorage<Record<string, ParticipantPresence>>(storageKey, {});
+          existing[participantId] = payload;
+          localStorage.setItem(storageKey, JSON.stringify(existing));
+          setRawParticipants(Object.values(existing));
+          broadcastRef.current?.postMessage({ type: 'presence', payload });
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+    },
+    [activeTokenGroup, buildSelfPresence, dbMode, participantId, screen]
+  );
+
+  useEffect(() => {
+    if (screen !== 'classroom') {
+      setRawParticipants([]);
+      knownPeerIdsRef.current.clear();
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setPresenceTick(Date.now());
+    }, 5000);
+
+    if (dbMode === 'online') {
+      const unsubPresence = subscribePresence(activeTokenGroup, (list) => {
+        const now = Date.now();
+        list.forEach((peer) => {
+          if (
+            peer.id !== participantId &&
+            now - peer.lastActiveAt < 45000 &&
+            !knownPeerIdsRef.current.has(peer.id)
+          ) {
+            knownPeerIdsRef.current.add(peer.id);
+            pushToast({
+              title: `${peer.name} bergabung di Ruang Meta`,
+              subtitle: `Kelas ${peer.className} · Ekosistem ${activeTokenGroup}`,
+              variant: 'sync',
+            });
+          }
+        });
+        setRawParticipants(list);
+      });
+
+      const unsubChat = subscribeEcosystemMessages(activeTokenGroup, (msgs) => {
+        setEcosystemMessages(msgs);
+      });
+
+      publishPresence();
+      const heartbeat = window.setInterval(() => {
+        publishPresence();
+      }, 12000);
+
+      const onUnload = () => {
+        void removePresenceFromDb(participantId);
+      };
+      window.addEventListener('beforeunload', onUnload);
+
+      return () => {
+        window.clearInterval(timer);
+        window.clearInterval(heartbeat);
+        window.removeEventListener('beforeunload', onUnload);
+        unsubPresence?.();
+        unsubChat?.();
+        void removePresenceFromDb(participantId);
+      };
+    }
+
+    // Offline / cross-tab BroadcastChannel ecosystem fallback
+    const channelName = `ruang_meta_ecosystem_${activeTokenGroup}`;
+    const presenceStorageKey = `kbm_local_presence_${activeTokenGroup}`;
+    const chatStorageKey = `kbm_local_chat_${activeTokenGroup}`;
+    const channel =
+      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(channelName) : null;
+    broadcastRef.current = channel;
+
+    const loadLocalEcosystem = () => {
+      const map = loadFromStorage<Record<string, ParticipantPresence>>(presenceStorageKey, {});
+      const now = Date.now();
+      const pruned: Record<string, ParticipantPresence> = {};
+      Object.values(map).forEach((p) => {
+        if (now - p.lastActiveAt < 45000) pruned[p.id] = p;
+      });
+      setRawParticipants(Object.values(pruned));
+      setEcosystemMessages(loadFromStorage<EcosystemMessage[]>(chatStorageKey, []).slice(-50));
+    };
+
+    loadLocalEcosystem();
+    publishPresence();
+
+    if (channel) {
+      channel.onmessage = (ev) => {
+        const data = ev.data as
+          | { type: 'presence'; payload: ParticipantPresence }
+          | { type: 'leave'; id: string }
+          | { type: 'chat'; payload: EcosystemMessage };
+        if (data?.type === 'presence') {
+          if (
+            data.payload.id !== participantId &&
+            !knownPeerIdsRef.current.has(data.payload.id)
+          ) {
+            knownPeerIdsRef.current.add(data.payload.id);
+            pushToast({
+              title: `${data.payload.name} bergabung di Ruang Meta`,
+              subtitle: `Kelas ${data.payload.className}`,
+              variant: 'sync',
+            });
+          }
+          setRawParticipants((prev) => {
+            const next = prev.filter((p) => p.id !== data.payload.id);
+            next.push(data.payload);
+            return next;
+          });
+        } else if (data?.type === 'leave') {
+          setRawParticipants((prev) => prev.filter((p) => p.id !== data.id));
+        } else if (data?.type === 'chat') {
+          setEcosystemMessages((prev) => {
+            if (prev.some((m) => m.id === data.payload.id)) return prev;
+            return [...prev, data.payload].slice(-50);
+          });
+        }
+      };
+    }
+
+    const heartbeat = window.setInterval(() => {
+      publishPresence();
+    }, 10000);
+
+    const onUnload = () => {
+      try {
+        const map = loadFromStorage<Record<string, ParticipantPresence>>(presenceStorageKey, {});
+        delete map[participantId];
+        localStorage.setItem(presenceStorageKey, JSON.stringify(map));
+        channel?.postMessage({ type: 'leave', id: participantId });
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('beforeunload', onUnload);
+
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(heartbeat);
+      window.removeEventListener('beforeunload', onUnload);
+      onUnload();
+      channel?.close();
+      broadcastRef.current = null;
+    };
+  }, [activeTokenGroup, dbMode, participantId, publishPresence, pushToast, screen]);
+
+  const activeParticipants = useMemo(() => {
+    const map = new Map<string, ParticipantPresence>();
+    for (const p of rawParticipants) {
+      if (presenceTick - p.lastActiveAt < 45000) {
+        map.set(p.id, p);
+      }
+    }
+    if (screen === 'classroom') {
+      map.set(participantId, buildSelfPresence());
+    }
+    return Array.from(map.values());
+  }, [buildSelfPresence, participantId, presenceTick, rawParticipants, screen]);
+
+  const remoteParticipants = useMemo(
+    () => activeParticipants.filter((p) => p.id !== participantId),
+    [activeParticipants, participantId]
+  );
+
+  const handleLocalMotion = useCallback(
+    (motion: {
+      x: number;
+      y: number;
+      facingX: number;
+      facingY: number;
+      isMoving: boolean;
+      roomId: RoomId;
+    }) => {
+      localMotionRef.current = motion;
+      publishPresence(motion);
+    },
+    [publishPresence]
+  );
+
+  const handleSendEcosystemMessage = useCallback(
+    async (text: string) => {
+      const msg: EcosystemMessage = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        senderId: participantId,
+        senderName: profile.name,
+        senderRole: profile.role,
+        className: profile.className,
+        text: text.trim().slice(0, 350),
+        tokenGroup: activeTokenGroup,
+        roomId: localMotionRef.current.roomId,
+        timestamp: Date.now(),
+      };
+      if (dbMode === 'online') {
+        await sendEcosystemMessageToDb(msg);
+      } else {
+        const chatStorageKey = `kbm_local_chat_${activeTokenGroup}`;
+        setEcosystemMessages((prev) => {
+          const next = [...prev, msg].slice(-50);
+          try {
+            localStorage.setItem(chatStorageKey, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        broadcastRef.current?.postMessage({ type: 'chat', payload: msg });
+      }
+    },
+    [activeTokenGroup, dbMode, participantId, profile.className, profile.name, profile.role]
+  );
+
   const handleOpenZone = useCallback((zoneId: ZoneId) => {
     soundFX.playInteract();
     setOpenModal(zoneId);
@@ -419,6 +720,7 @@ export default function App() {
     (hotspot: RoomHotspot) => {
       if (hotspot.exitToCover) {
         soundFX.playClose();
+        void removePresenceFromDb(participantId);
         setOpenModal(null);
         setActiveZoneId(null);
         setActiveHotspot(null);
@@ -629,6 +931,14 @@ export default function App() {
     setActiveZoneId(null);
     setActiveHotspot(null);
     if (spawnPos) {
+      localMotionRef.current = {
+        x: spawnPos.x,
+        y: spawnPos.y,
+        facingX: 0,
+        facingY: -1,
+        isMoving: false,
+        roomId: 'kelas',
+      };
       setTeleportTarget({ x: spawnPos.x, y: spawnPos.y, seq: Date.now() });
     } else {
       setTeleportTarget(null);
@@ -931,6 +1241,7 @@ export default function App() {
         completedModulesCount={completedModuleIds.length}
         totalModulesCount={learningModules.length}
         completedQuizzesCount={quizHistory.length}
+        onlineParticipantsCount={activeParticipants.length}
         muted={muted}
         showTouchControls={showTouchControls}
         touchAxisRef={touchAxisRef}
@@ -941,6 +1252,10 @@ export default function App() {
           soundFX.playInteract();
           setOpenModal((prev) => (prev === 'quick' ? null : 'quick'));
         }}
+        onOpenEcosystem={() => {
+          soundFX.playInteract();
+          setOpenModal((prev) => (prev === 'ecosystem' ? null : 'ecosystem'));
+        }}
         onOpenTeacherMode={handleOpenTeacherMode}
         onOpenSettings={() => {
           soundFX.playInteract();
@@ -948,6 +1263,7 @@ export default function App() {
         }}
         onExitToCover={() => {
           soundFX.playClose();
+          void removePresenceFromDb(participantId);
           setOpenModal(null);
           setActiveZoneId(null);
           setActiveHotspot(null);
@@ -980,6 +1296,8 @@ export default function App() {
           teleportTarget={teleportTarget}
           activeZoneId={activeZoneId}
           activeHotspotId={activeHotspot?.id ?? null}
+          remoteParticipants={remoteParticipants}
+          onLocalMotion={handleLocalMotion}
           onActiveZoneChange={setActiveZoneId}
           onActiveHotspotChange={setActiveHotspot}
           onOpenZone={handleOpenZone}
@@ -1043,6 +1361,29 @@ export default function App() {
           }}
           lastGamepadEvent={lastGamepadEvent}
           backInterceptorRef={modalBackInterceptorRef}
+          onClose={handleCloseModal}
+        />
+      )}
+
+      {openModal === 'ecosystem' && (
+        <EcosystemModal
+          selfId={participantId}
+          tokenGroup={activeTokenGroup}
+          dbMode={dbMode}
+          participants={activeParticipants}
+          messages={ecosystemMessages}
+          lastGamepadEvent={lastGamepadEvent}
+          onSendMessage={handleSendEcosystemMessage}
+          onTeleportToParticipant={(peer) => {
+            soundFX.playTeleport();
+            setTeleportTarget({
+              x: Math.min(2720, Math.max(80, peer.x + 28)),
+              y: Math.min(1720, Math.max(80, peer.y + 12)),
+              seq: Date.now(),
+            });
+            setOpenModal(null);
+          }}
+          onTeleportToRoom={handleTeleportToRoom}
           onClose={handleCloseModal}
         />
       )}

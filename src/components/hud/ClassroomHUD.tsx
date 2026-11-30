@@ -12,6 +12,7 @@ import {
   Settings,
   Sun,
   Touchpad,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ interface ClassroomHUDProps {
   completedModulesCount: number;
   totalModulesCount: number;
   completedQuizzesCount: number;
+  onlineParticipantsCount?: number;
   muted: boolean;
   showTouchControls: boolean;
   touchAxisRef: React.MutableRefObject<{ x: number; y: number }>;
@@ -41,6 +43,7 @@ interface ClassroomHUDProps {
   onToggleMute: () => void;
   onToggleTouchControls: () => void;
   onOpenQuickMenu: () => void;
+  onOpenEcosystem?: () => void;
   onOpenTeacherMode: () => void;
   onOpenSettings: () => void;
   onExitToCover: () => void;
@@ -63,6 +66,7 @@ export const ClassroomHUD: React.FC<ClassroomHUDProps> = ({
   completedModulesCount,
   totalModulesCount,
   completedQuizzesCount,
+  onlineParticipantsCount = 1,
   muted,
   showTouchControls,
   touchAxisRef,
@@ -70,6 +74,7 @@ export const ClassroomHUD: React.FC<ClassroomHUDProps> = ({
   onToggleMute,
   onToggleTouchControls,
   onOpenQuickMenu,
+  onOpenEcosystem,
   onOpenTeacherMode,
   onOpenSettings,
   onExitToCover,
@@ -177,12 +182,24 @@ export const ClassroomHUD: React.FC<ClassroomHUDProps> = ({
               </span>
             )}
 
+            {onOpenEcosystem && (
+              <button
+                type="button"
+                onClick={onOpenEcosystem}
+                title="Lihat siswa & guru yang terhubung di Ruang Meta"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{onlineParticipantsCount} Online</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onOpenTeacherMode}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>👨‍🏫 Mode Guru</span>
+              <span>Mode Guru</span>
             </button>
 
             <button

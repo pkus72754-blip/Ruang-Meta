@@ -19,7 +19,7 @@
         },
         "studentToken": {
           "type": "string",
-          "description": "Kode token masuk siswa yang dibuat oleh Guru (opsional).",
+          "description": "Kode token masuk siswa yang dibuat oleh Guru (wajib untuk siswa).",
           "maxLength": 24
         },
         "seeded": {
@@ -242,12 +242,171 @@
         "completedAtLabel",
         "timestamp"
       ]
+    },
+    "ParticipantPresence": {
+      "title": "ParticipantPresence",
+      "description": "Kehadiran & posisi real-time siswa atau guru di dalam ekosistem Ruang Meta.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID sesi peserta unik.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama peserta.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "className": {
+          "type": "string",
+          "description": "Kelas peserta.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "role": {
+          "type": "string",
+          "enum": ["siswa", "guru"],
+          "description": "Peran peserta."
+        },
+        "avatarId": {
+          "type": "string",
+          "description": "ID preset avatar.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "roomId": {
+          "type": "string",
+          "enum": ["kelas", "lorong", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "kantin", "lapangan"],
+          "description": "Ruangan tempat peserta berada saat ini."
+        },
+        "x": {
+          "type": "number",
+          "description": "Koordinat X di kanvas dunia Ruang Meta."
+        },
+        "y": {
+          "type": "number",
+          "description": "Koordinat Y di kanvas dunia Ruang Meta."
+        },
+        "facingX": {
+          "type": "number",
+          "description": "Arah hadap horizontal (-1 sampai 1)."
+        },
+        "facingY": {
+          "type": "number",
+          "description": "Arah hadap vertikal (-1 sampai 1)."
+        },
+        "isMoving": {
+          "type": "boolean",
+          "description": "Status apakah avatar sedang berjalan."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Total XP peserta."
+        },
+        "tokenGroup": {
+          "type": "string",
+          "description": "Kode token kelas yang menghubungkan peserta dalam satu ekosistem.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "lastActiveAt": {
+          "type": "number",
+          "description": "Timestamp aktivitas terakhir dalam milidetik."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "className",
+        "role",
+        "avatarId",
+        "roomId",
+        "x",
+        "y",
+        "facingX",
+        "facingY",
+        "isMoving",
+        "xp",
+        "tokenGroup",
+        "lastActiveAt"
+      ]
+    },
+    "EcosystemMessage": {
+      "title": "EcosystemMessage",
+      "description": "Pesan obrolan kelas real-time antar peserta di dalam ekosistem Ruang Meta.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik pesan.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "senderId": {
+          "type": "string",
+          "description": "ID sesi pengirim.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Nama pengirim.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["siswa", "guru"],
+          "description": "Peran pengirim."
+        },
+        "className": {
+          "type": "string",
+          "description": "Kelas pengirim.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "text": {
+          "type": "string",
+          "description": "Isi pesan.",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "tokenGroup": {
+          "type": "string",
+          "description": "Kode token kelas pengirim.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "roomId": {
+          "type": "string",
+          "enum": ["kelas", "lorong", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "kantin", "lapangan"],
+          "description": "Ruangan tempat pengirim mengirim pesan."
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "Unix timestamp milidetik."
+        }
+      },
+      "required": [
+        "id",
+        "senderId",
+        "senderName",
+        "senderRole",
+        "className",
+        "text",
+        "tokenGroup",
+        "roomId",
+        "timestamp"
+      ]
     }
   },
   "firestore": {
     "/kelas_settings/{settingId}": {
       "schema": { "$ref": "#/entities/ClassSettings" },
-      "description": "Pengaturan kelas utama (nama kelas dan PIN guru)."
+      "description": "Pengaturan kelas utama (nama kelas, PIN guru, dan token masuk siswa)."
     },
     "/kelas_materi/{materiId}": {
       "schema": { "$ref": "#/entities/ClassMaterial" },
@@ -260,6 +419,14 @@
     "/nilai_siswa/{nilaiId}": {
       "schema": { "$ref": "#/entities/StudentScore" },
       "description": "Rekap nilai siswa yang masuk secara real-time dari Kios Kuis."
+    },
+    "/ruang_presence/{participantId}": {
+      "schema": { "$ref": "#/entities/ParticipantPresence" },
+      "description": "Sinkronisasi posisi dan kehadiran real-time siswa dan guru dalam satu ekosistem Ruang Meta."
+    },
+    "/ruang_pesan/{pesanId}": {
+      "schema": { "$ref": "#/entities/EcosystemMessage" },
+      "description": "Obrolan dan sapaan real-time antar peserta dalam satu ekosistem kelas."
     }
   }
 }

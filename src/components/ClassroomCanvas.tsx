@@ -17,8 +17,10 @@ import {
 import {
   AvatarPreset,
   InteractiveZoneConfig,
+  ParticipantPresence,
   Rect,
   RoomHotspot,
+  RoomId,
   SchoolRoomConfig,
   ThemeMode,
   UserProfile,
@@ -37,6 +39,15 @@ interface ClassroomCanvasProps {
   teleportTarget: { x: number; y: number; seq: number } | null;
   activeZoneId: ZoneId | null;
   activeHotspotId?: string | null;
+  remoteParticipants?: ParticipantPresence[];
+  onLocalMotion?: (motion: {
+    x: number;
+    y: number;
+    facingX: number;
+    facingY: number;
+    isMoving: boolean;
+    roomId: RoomId;
+  }) => void;
   onActiveZoneChange: (zoneId: ZoneId | null) => void;
   onActiveHotspotChange?: (hotspot: RoomHotspot | null) => void;
   onOpenZone: (zoneId: ZoneId) => void;
@@ -563,6 +574,8 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
   teleportTarget,
   activeZoneId,
   activeHotspotId,
+  remoteParticipants = [],
+  onLocalMotion,
   onActiveZoneChange,
   onActiveHotspotChange,
   onOpenZone,
@@ -587,6 +600,16 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
   const teleportRingRef = useRef<{ x: number; y: number; alpha: number } | null>(null);
   const lastZoneRef = useRef<ZoneId | null>(null);
   const lastHotspotIdRef = useRef<string | null>(null);
+  const remoteParticipantsRef = useRef<ParticipantPresence[]>(remoteParticipants);
+  remoteParticipantsRef.current = remoteParticipants;
+  const remoteSmoothRef = useRef<
+    Record<string, { x: number; y: number; walkPhase: number }>
+  >({});
+  const onLocalMotionRef = useRef(onLocalMotion);
+  onLocalMotionRef.current = onLocalMotion;
+  const lastMotionEmitRef = useRef(0);
+  const lastMovingStateRef = useRef(false);
+  const lastRoomIdRef = useRef<RoomId>('kelas');
 
   const activePreset =
     AVATAR_PRESETS.find((a) => a.id === profile.avatarId) ?? AVATAR_PRESETS[0];
@@ -726,6 +749,28 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
             }
           }
           if (!blockedY) p.y = nextY;
+        }
+
+        const isCurrentlyMoving = mag > 0.01;
+        const detectedRoomNow = detectRoom(p.x, p.y).id;
+        const shouldEmit =
+          isCurrentlyMoving !== lastMovingStateRef.current ||
+          detectedRoomNow !== lastRoomIdRef.current ||
+          (isCurrentlyMoving && now - lastMotionEmitRef.current > 220) ||
+          now - lastMotionEmitRef.current > 3500;
+
+        if (shouldEmit && onLocalMotionRef.current) {
+          lastMotionEmitRef.current = now;
+          lastMovingStateRef.current = isCurrentlyMoving;
+          lastRoomIdRef.current = detectedRoomNow;
+          onLocalMotionRef.current({
+            x: Math.round(p.x),
+            y: Math.round(p.y),
+            facingX: Number(p.facingX.toFixed(2)),
+            facingY: Number(p.facingY.toFixed(2)),
+            isMoving: isCurrentlyMoving,
+            roomId: detectedRoomNow,
+          });
         }
       }
 
@@ -1715,6 +1760,58 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
         ctx.stroke();
       }
 
+      // === REAL-TIME CONNECTED CLASSMATES & TEACHERS ===
+      const remoteLerp = 1 - Math.exp(-12 * dt);
+      const activeRemoteIds = new Set<string>();
+      for (const peer of remoteParticipantsRef.current) {
+        activeRemoteIds.add(peer.id);
+        let smooth = remoteSmoothRef.current[peer.id];
+        if (!smooth) {
+          smooth = { x: peer.x, y: peer.y, walkPhase: 0 };
+          remoteSmoothRef.current[peer.id] = smooth;
+        }
+        const dx = peer.x - smooth.x;
+        const dy = peer.y - smooth.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 320) {
+          smooth.x = peer.x;
+          smooth.y = peer.y;
+        } else {
+          smooth.x += dx * remoteLerp;
+          smooth.y += dy * remoteLerp;
+        }
+        if (peer.isMoving || dist > 3) {
+          smooth.walkPhase += dt * 10;
+        } else {
+          smooth.walkPhase = 0;
+        }
+
+        const peerPreset =
+          AVATAR_PRESETS.find((a) => a.id === peer.avatarId) ?? AVATAR_PRESETS[0];
+
+        drawAvatarCharacter(ctx, smooth.x, smooth.y, peerPreset, peer.name, {
+          walkPhase: smooth.walkPhase,
+          facingX: peer.facingX,
+          facingY: peer.facingY,
+          isPlayer: false,
+          isTeacher: peer.role === 'guru',
+        });
+
+        // Subtle emerald online status indicator next to remote classmate
+        ctx.fillStyle = '#10B981';
+        ctx.beginPath();
+        ctx.arc(smooth.x, smooth.y - 60, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      for (const cachedId of Object.keys(remoteSmoothRef.current)) {
+        if (!activeRemoteIds.has(cachedId)) {
+          delete remoteSmoothRef.current[cachedId];
+        }
+      }
+
       // Player Avatar
       drawAvatarCharacter(ctx, p.x, p.y, activePreset, profile.name, {
         walkPhase: p.walkPhase,
@@ -1813,6 +1910,19 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
             currentRoom.id === room.id ? room.accentHex : `${room.accentHex}88`;
           drawRoundedRect(ctx, rx, ry, rw, rh, 2);
           ctx.fill();
+        }
+
+        // Remote connected peers on Mini-Map
+        for (const peer of remoteParticipantsRef.current) {
+          const rx = mm.x + peer.x * scaleX;
+          const ry = mm.y + peer.y * scaleY;
+          ctx.fillStyle = peer.role === 'guru' ? '#FBBF24' : '#34D399';
+          ctx.beginPath();
+          ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0F172A';
+          ctx.lineWidth = 1;
+          ctx.stroke();
         }
 
         // Player dot on Mini-Map

@@ -108,6 +108,53 @@ service cloud.firestore {
         data.timestamp is number && data.timestamp >= 0;
     }
 
+    function isValidPresence(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'className', 'role', 'avatarId', 'roomId',
+          'x', 'y', 'facingX', 'facingY', 'isMoving', 'xp',
+          'tokenGroup', 'lastActiveAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'className', 'role', 'avatarId', 'roomId',
+          'x', 'y', 'facingX', 'facingY', 'isMoving', 'xp',
+          'tokenGroup', 'lastActiveAt'
+        ]) &&
+        isValidId(data.id) &&
+        isNonEmptyString(data.name, 60) &&
+        isNonEmptyString(data.className, 40) &&
+        data.role in ['siswa', 'guru'] &&
+        isNonEmptyString(data.avatarId, 40) &&
+        data.roomId in ['kelas', 'lorong', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'kantin', 'lapangan'] &&
+        data.x is number && data.x >= 0 && data.x <= 2800 &&
+        data.y is number && data.y >= 0 && data.y <= 1800 &&
+        data.facingX is number && data.facingX >= -1 && data.facingX <= 1 &&
+        data.facingY is number && data.facingY >= -1 && data.facingY <= 1 &&
+        data.isMoving is bool &&
+        data.xp is number && data.xp >= 0 && data.xp <= 1000000 &&
+        isNonEmptyString(data.tokenGroup, 24) &&
+        data.lastActiveAt is number && data.lastActiveAt >= 0;
+    }
+
+    function isValidPesan(data) {
+      return data.keys().hasAll([
+          'id', 'senderId', 'senderName', 'senderRole', 'className',
+          'text', 'tokenGroup', 'roomId', 'timestamp'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'senderId', 'senderName', 'senderRole', 'className',
+          'text', 'tokenGroup', 'roomId', 'timestamp'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.senderId) &&
+        isNonEmptyString(data.senderName, 60) &&
+        data.senderRole in ['siswa', 'guru'] &&
+        isNonEmptyString(data.className, 40) &&
+        isNonEmptyString(data.text, 400) &&
+        isNonEmptyString(data.tokenGroup, 24) &&
+        data.roomId in ['kelas', 'lorong', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'kantin', 'lapangan'] &&
+        data.timestamp is number && data.timestamp >= 0;
+    }
+
     // Connection health check path
     match /test/connection {
       allow get: if true;
@@ -161,6 +208,30 @@ service cloud.firestore {
       allow create: if isValidId(nilaiId) && isValidNilai(incoming()) && incoming().id == nilaiId;
       allow update: if false;
       allow delete: if isValidId(nilaiId);
+    }
+
+    // Real-time shared virtual ecosystem presence
+    match /ruang_presence/{participantId} {
+      allow get: if isValidId(participantId);
+      allow list: if true;
+      allow create: if isValidId(participantId) && isValidPresence(incoming()) && incoming().id == participantId;
+      allow update: if isValidId(participantId) && isValidPresence(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'className', 'role', 'avatarId', 'roomId',
+          'x', 'y', 'facingX', 'facingY', 'isMoving', 'xp',
+          'tokenGroup', 'lastActiveAt'
+        ]);
+      allow delete: if isValidId(participantId);
+    }
+
+    // Real-time shared ecosystem classroom chat
+    match /ruang_pesan/{pesanId} {
+      allow get: if isValidId(pesanId);
+      allow list: if true;
+      allow create: if isValidId(pesanId) && isValidPesan(incoming()) && incoming().id == pesanId;
+      allow update: if false;
+      allow delete: if isValidId(pesanId);
     }
   }
 }

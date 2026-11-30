@@ -14,6 +14,7 @@ import {
   orderBy,
   query,
   setDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import appletConfigRaw from '../../firebase-applet-config.json';
@@ -22,9 +23,12 @@ import {
   ClassSettingsDoc,
   DatabaseConfigSource,
   DatabaseMode,
+  EcosystemMessage,
   FirebaseClientConfig,
+  ParticipantPresence,
   QuizHistoryEntry,
   QuizQuestion,
+  RoomId,
 } from '../types/classroom';
 
 export const CUSTOM_FIREBASE_CONFIG_KEY = 'kbm_firebase_custom_config_v5';
@@ -36,6 +40,8 @@ export const COLLECTIONS = {
   materi: 'kelas_materi',
   kuis: 'kelas_kuis',
   nilai: 'nilai_siswa',
+  presence: 'ruang_presence',
+  pesan: 'ruang_pesan',
 } as const;
 
 export enum OperationType {
@@ -435,6 +441,52 @@ function sanitizeScorePayload(entry: QuizHistoryEntry): Record<string, unknown> 
   };
 }
 
+const VALID_WORLD_ROOMS = new Set<RoomId>([
+  'kelas',
+  'lorong',
+  'lab-komputer',
+  'perpustakaan',
+  'lab-biologi',
+  'lab-kimia',
+  'kantin',
+  'lapangan',
+]);
+
+function sanitizePresencePayload(p: ParticipantPresence): ParticipantPresence {
+  const room: RoomId = VALID_WORLD_ROOMS.has(p.roomId) ? p.roomId : 'kelas';
+  return {
+    id: sanitizeId(p.id, 'usr'),
+    name: (p.name || 'Siswa').trim().slice(0, 60),
+    className: (p.className || 'XI IPA').trim().slice(0, 40),
+    role: p.role === 'guru' ? 'guru' : 'siswa',
+    avatarId: (p.avatarId || 'sky-scholar').trim().slice(0, 40),
+    roomId: room,
+    x: Math.max(0, Math.min(2800, Number(p.x) || 490)),
+    y: Math.max(0, Math.min(1800, Number(p.y) || 575)),
+    facingX: Math.max(-1, Math.min(1, Number(p.facingX) || 0)),
+    facingY: Math.max(-1, Math.min(1, Number(p.facingY) || 1)),
+    isMoving: Boolean(p.isMoving),
+    xp: Math.max(0, Math.min(1000000, Math.round(Number(p.xp) || 0))),
+    tokenGroup: (p.tokenGroup || 'DEFAULT').trim().toUpperCase().slice(0, 24) || 'DEFAULT',
+    lastActiveAt: typeof p.lastActiveAt === 'number' ? p.lastActiveAt : Date.now(),
+  };
+}
+
+function sanitizePesanPayload(msg: EcosystemMessage): EcosystemMessage {
+  const room: RoomId = VALID_WORLD_ROOMS.has(msg.roomId) ? msg.roomId : 'kelas';
+  return {
+    id: sanitizeId(msg.id, 'msg'),
+    senderId: sanitizeId(msg.senderId, 'usr'),
+    senderName: (msg.senderName || 'Siswa').trim().slice(0, 60),
+    senderRole: msg.senderRole === 'guru' ? 'guru' : 'siswa',
+    className: (msg.className || 'XI IPA').trim().slice(0, 40),
+    text: (msg.text || '...').trim().slice(0, 400),
+    tokenGroup: (msg.tokenGroup || 'DEFAULT').trim().toUpperCase().slice(0, 24) || 'DEFAULT',
+    roomId: room,
+    timestamp: typeof msg.timestamp === 'number' ? msg.timestamp : Date.now(),
+  };
+}
+
 // --- Real-time Subscriptions (onSnapshot) ---
 
 export function subscribeSettings(
@@ -603,6 +655,88 @@ export async function deleteStudentScoreFromDb(id: string): Promise<void> {
     await deleteDoc(doc(activeDb, COLLECTIONS.nilai, id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// --- Shared Ruang Meta Ecosystem (Real-Time Presence & Class Chat) ---
+
+export function subscribePresence(
+  tokenGroup: string,
+  onData: (participants: ParticipantPresence[]) => void,
+  onError?: (err: unknown) => void
+): Unsubscribe | null {
+  if (!activeDb) return null;
+  const groupKey = (tokenGroup || 'DEFAULT').trim().toUpperCase().slice(0, 24) || 'DEFAULT';
+  const q = query(
+    collection(activeDb, COLLECTIONS.presence),
+    where('tokenGroup', '==', groupKey)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs.map((d) => d.data() as ParticipantPresence);
+      onData(list);
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+}
+
+export async function upsertPresenceToDb(presence: ParticipantPresence): Promise<void> {
+  if (!activeDb) return;
+  const payload = sanitizePresencePayload(presence);
+  try {
+    await setDoc(doc(activeDb, COLLECTIONS.presence, payload.id), payload);
+  } catch (error) {
+    console.warn('Gagal sinkronisasi kehadiran Ruang Meta:', error);
+  }
+}
+
+export async function removePresenceFromDb(participantId: string): Promise<void> {
+  if (!activeDb || !participantId) return;
+  const cleanId = sanitizeId(participantId, 'usr');
+  try {
+    await deleteDoc(doc(activeDb, COLLECTIONS.presence, cleanId));
+  } catch {
+    // Ignore cleanup errors on unload
+  }
+}
+
+export function subscribeEcosystemMessages(
+  tokenGroup: string,
+  onData: (messages: EcosystemMessage[]) => void,
+  onError?: (err: unknown) => void
+): Unsubscribe | null {
+  if (!activeDb) return null;
+  const groupKey = (tokenGroup || 'DEFAULT').trim().toUpperCase().slice(0, 24) || 'DEFAULT';
+  const q = query(
+    collection(activeDb, COLLECTIONS.pesan),
+    where('tokenGroup', '==', groupKey)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs
+        .map((d) => d.data() as EcosystemMessage)
+        .sort((a, b) => a.timestamp - b.timestamp)
+        .slice(-50);
+      onData(list);
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+}
+
+export async function sendEcosystemMessageToDb(message: EcosystemMessage): Promise<void> {
+  if (!activeDb) return;
+  const payload = sanitizePesanPayload(message);
+  const path = `${COLLECTIONS.pesan}/${payload.id}`;
+  try {
+    await setDoc(doc(activeDb, COLLECTIONS.pesan, payload.id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 

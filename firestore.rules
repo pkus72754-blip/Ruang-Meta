@@ -1,0 +1,166 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['classroomName', 'teacherPin', 'updatedAt']) &&
+        data.keys().hasOnly(['classroomName', 'teacherPin', 'studentToken', 'seeded', 'updatedAt']) &&
+        isNonEmptyString(data.classroomName, 80) &&
+        isNonEmptyString(data.teacherPin, 20) &&
+        data.teacherPin.size() >= 4 &&
+        isOptionalString(data, 'studentToken', 24) &&
+        (!('seeded' in data) || data.seeded is bool) &&
+        data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidMateri(data) {
+      return data.keys().hasAll(['id', 'contentType', 'title', 'subject', 'summary', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'contentType', 'title', 'subject', 'summary', 'content',
+          'youtubeUrl', 'pdfUrl', 'externalUrl', 'instructor',
+          'durationSec', 'readMinutes', 'roomId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.contentType in ['video', 'pdf', 'teks', 'tautan'] &&
+        isNonEmptyString(data.title, 160) &&
+        isNonEmptyString(data.subject, 80) &&
+        data.summary is string && data.summary.size() <= 600 &&
+        isOptionalString(data, 'content', 20000) &&
+        isOptionalString(data, 'youtubeUrl', 500) &&
+        isOptionalString(data, 'pdfUrl', 1000) &&
+        isOptionalString(data, 'externalUrl', 1000) &&
+        isOptionalString(data, 'instructor', 80) &&
+        (!('roomId' in data) || data.roomId in ['kelas', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'semua']) &&
+        (!('durationSec' in data) || (data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 36000)) &&
+        (!('readMinutes' in data) || (data.readMinutes is number && data.readMinutes >= 0 && data.readMinutes <= 600)) &&
+        data.createdAt is number && data.createdAt >= 0 &&
+        data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidKuis(data) {
+      return data.keys().hasAll(['id', 'subject', 'question', 'options', 'correctIndex', 'explanation', 'points', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'subject', 'question', 'imageUrl', 'options',
+          'correctIndex', 'explanation', 'points', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isNonEmptyString(data.subject, 80) &&
+        isNonEmptyString(data.question, 1000) &&
+        isOptionalString(data, 'imageUrl', 1000) &&
+        data.options is list && data.options.size() == 4 &&
+        data.options[0] is string && data.options[0].size() >= 1 && data.options[0].size() <= 300 &&
+        data.options[1] is string && data.options[1].size() >= 1 && data.options[1].size() <= 300 &&
+        data.options[2] is string && data.options[2].size() >= 1 && data.options[2].size() <= 300 &&
+        data.options[3] is string && data.options[3].size() >= 1 && data.options[3].size() <= 300 &&
+        data.correctIndex is number && data.correctIndex >= 0 && data.correctIndex <= 3 &&
+        data.explanation is string && data.explanation.size() <= 1200 &&
+        data.points is number && data.points >= 5 && data.points <= 100 &&
+        data.createdAt is number && data.createdAt >= 0 &&
+        data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidNilai(data) {
+      return data.keys().hasAll([
+          'id', 'studentName', 'className', 'score', 'correctCount',
+          'wrongCount', 'totalQuestions', 'earnedXp',
+          'completedAtIso', 'completedAtLabel', 'timestamp'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'studentName', 'className', 'score', 'correctCount',
+          'wrongCount', 'totalQuestions', 'earnedXp',
+          'completedAtIso', 'completedAtLabel', 'timestamp'
+        ]) &&
+        isValidId(data.id) &&
+        isNonEmptyString(data.studentName, 60) &&
+        isNonEmptyString(data.className, 40) &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 500 &&
+        data.wrongCount is number && data.wrongCount >= 0 && data.wrongCount <= 500 &&
+        data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 500 &&
+        data.earnedXp is number && data.earnedXp >= 0 && data.earnedXp <= 50000 &&
+        isNonEmptyString(data.completedAtIso, 60) &&
+        isNonEmptyString(data.completedAtLabel, 60) &&
+        data.timestamp is number && data.timestamp >= 0;
+    }
+
+    // Connection health check path
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Classroom settings (nama kelas & PIN guru)
+    match /kelas_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isValidId(settingId) && isValidSettings(incoming());
+      allow update: if isValidId(settingId) && isValidSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['classroomName', 'teacherPin', 'studentToken', 'seeded', 'updatedAt']);
+      allow delete: if isValidId(settingId);
+    }
+
+    // Unified materials & media (Video YouTube, PDF, Teks, Tautan)
+    match /kelas_materi/{materiId} {
+      allow get: if isValidId(materiId);
+      allow list: if true;
+      allow create: if isValidId(materiId) && isValidMateri(incoming()) && incoming().id == materiId;
+      allow update: if isValidId(materiId) && isValidMateri(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'contentType', 'title', 'subject', 'summary', 'content',
+          'youtubeUrl', 'pdfUrl', 'externalUrl', 'instructor',
+          'durationSec', 'readMinutes', 'roomId', 'updatedAt'
+        ]);
+      allow delete: if isValidId(materiId);
+    }
+
+    // Quiz bank
+    match /kelas_kuis/{kuisId} {
+      allow get: if isValidId(kuisId);
+      allow list: if true;
+      allow create: if isValidId(kuisId) && isValidKuis(incoming()) && incoming().id == kuisId;
+      allow update: if isValidId(kuisId) && isValidKuis(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'subject', 'question', 'imageUrl', 'options',
+          'correctIndex', 'explanation', 'points', 'updatedAt'
+        ]);
+      allow delete: if isValidId(kuisId);
+    }
+
+    // Student quiz scores
+    match /nilai_siswa/{nilaiId} {
+      allow get: if isValidId(nilaiId);
+      allow list: if true;
+      allow create: if isValidId(nilaiId) && isValidNilai(incoming()) && incoming().id == nilaiId;
+      allow update: if false;
+      allow delete: if isValidId(nilaiId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Kelas Belajar Metaverse",
+  "description": "Ruang Belajar Virtual Interaktif untuk Guru & Siswa oleh Pak GuruAI Studio dengan dukungan Gamepad, Keyboard, dan Layar Sentuh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

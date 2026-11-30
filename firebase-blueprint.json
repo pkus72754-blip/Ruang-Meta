@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "ClassSettings": {
+      "title": "ClassSettings",
+      "description": "Pengaturan ruang kelas virtual dan PIN akses guru.",
+      "type": "object",
+      "properties": {
+        "classroomName": {
+          "type": "string",
+          "description": "Nama ruang kelas yang tampil di papan virtual.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teacherPin": {
+          "type": "string",
+          "description": "PIN akses Dashboard Mode Guru.",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "studentToken": {
+          "type": "string",
+          "description": "Kode token masuk siswa yang dibuat oleh Guru (opsional).",
+          "maxLength": 24
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Penanda apakah konten awal sudah diinisialisasi."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Timestamp pembaruan terakhir dalam milidetik."
+        }
+      },
+      "required": ["classroomName", "teacherPin", "updatedAt"]
+    },
+    "ClassMaterial": {
+      "title": "ClassMaterial",
+      "description": "Materi pembelajaran terpadu (Video YouTube, Dokumen PDF, Modul Teks, atau Tautan Interaktif).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik materi.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["video", "pdf", "teks", "tautan"],
+          "description": "Tipe konten materi."
+        },
+        "title": {
+          "type": "string",
+          "description": "Judul materi atau video.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "description": "Mata pelajaran.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "description": "Ringkasan atau deskripsi singkat materi.",
+          "maxLength": 600
+        },
+        "content": {
+          "type": "string",
+          "description": "Isi modul teks lengkap.",
+          "maxLength": 20000
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "description": "URL YouTube untuk konten video.",
+          "maxLength": 500
+        },
+        "pdfUrl": {
+          "type": "string",
+          "description": "URL PDF langsung atau link Google Drive.",
+          "maxLength": 1000
+        },
+        "externalUrl": {
+          "type": "string",
+          "description": "URL tautan interaktif atau referensi.",
+          "maxLength": 1000
+        },
+        "instructor": {
+          "type": "string",
+          "description": "Nama pengajar.",
+          "maxLength": 80
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Durasi video dalam detik."
+        },
+        "readMinutes": {
+          "type": "number",
+          "description": "Estimasi waktu baca dalam menit."
+        },
+        "roomId": {
+          "type": "string",
+          "enum": ["kelas", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "semua"],
+          "description": "Ruangan target tempat materi dapat diakses (Kelas, Lab, atau Perpustakaan)."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp pembuatan dalam milidetik."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Timestamp pembaruan terakhir dalam milidetik."
+        }
+      },
+      "required": ["id", "contentType", "title", "subject", "summary", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Soal pilihan ganda pada Kios Kuis.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik soal kuis.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "subject": {
+          "type": "string",
+          "description": "Mata pelajaran soal.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "question": {
+          "type": "string",
+          "description": "Teks pertanyaan soal.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL gambar ilustrasi soal (opsional).",
+          "maxLength": 1000
+        },
+        "options": {
+          "type": "array",
+          "description": "Empat pilihan jawaban A, B, C, D."
+        },
+        "correctIndex": {
+          "type": "number",
+          "description": "Indeks kunci jawaban (0-3)."
+        },
+        "explanation": {
+          "type": "string",
+          "description": "Pembahasan jawaban.",
+          "maxLength": 1200
+        },
+        "points": {
+          "type": "number",
+          "description": "Bobot poin XP soal."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp pembuatan dalam milidetik."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Timestamp pembaruan terakhir dalam milidetik."
+        }
+      },
+      "required": ["id", "subject", "question", "options", "correctIndex", "explanation", "points", "createdAt", "updatedAt"]
+    },
+    "StudentScore": {
+      "title": "StudentScore",
+      "description": "Rekap nilai siswa setelah menyelesaikan Kios Kuis.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik entri nilai.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Nama siswa.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "className": {
+          "type": "string",
+          "description": "Kelas siswa.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "score": {
+          "type": "number",
+          "description": "Skor akhir 0 sampai 100."
+        },
+        "correctCount": {
+          "type": "number",
+          "description": "Jumlah jawaban benar."
+        },
+        "wrongCount": {
+          "type": "number",
+          "description": "Jumlah jawaban salah."
+        },
+        "totalQuestions": {
+          "type": "number",
+          "description": "Total soal yang dikerjakan."
+        },
+        "earnedXp": {
+          "type": "number",
+          "description": "Total XP yang diperoleh."
+        },
+        "completedAtIso": {
+          "type": "string",
+          "description": "Waktu selesai format ISO.",
+          "maxLength": 60
+        },
+        "completedAtLabel": {
+          "type": "string",
+          "description": "Label waktu selesai format lokal.",
+          "maxLength": 60
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "Unix timestamp milidetik untuk pengurutan terbaru."
+        }
+      },
+      "required": [
+        "id",
+        "studentName",
+        "className",
+        "score",
+        "correctCount",
+        "wrongCount",
+        "totalQuestions",
+        "earnedXp",
+        "completedAtIso",
+        "completedAtLabel",
+        "timestamp"
+      ]
+    }
+  },
+  "firestore": {
+    "/kelas_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ClassSettings" },
+      "description": "Pengaturan kelas utama (nama kelas dan PIN guru)."
+    },
+    "/kelas_materi/{materiId}": {
+      "schema": { "$ref": "#/entities/ClassMaterial" },
+      "description": "Koleksi terpadu video YouTube, dokumen PDF, modul teks, dan tautan interaktif."
+    },
+    "/kelas_kuis/{kuisId}": {
+      "schema": { "$ref": "#/entities/QuizQuestion" },
+      "description": "Bank soal pilihan ganda untuk Kios Kuis."
+    },
+    "/nilai_siswa/{nilaiId}": {
+      "schema": { "$ref": "#/entities/StudentScore" },
+      "description": "Rekap nilai siswa yang masuk secara real-time dari Kios Kuis."
+    }
+  }
+}

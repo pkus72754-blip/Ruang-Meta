@@ -45,9 +45,24 @@ git push -u origin main
 
 ---
 
+## Langkah 3: Cara Memperbarui Aplikasi di GitHub & Vercel
+
+Jika repository GitHub dan project Vercel sudah pernah dibuat sebelumnya, lakukan langkah berikut setiap ada pembaruan kode (termasuk halaman depan baru, gerbang token wajib, dan ekosistem real-time):
+
+```bash
+git add .
+git commit -m "Update Ruang Meta: halaman depan, token wajib, dan ekosistem real-time"
+git push origin main
+```
+
+- Pastikan file `firebase-applet-config.json` **tetap ikut ter-commit** ke GitHub agar hasil deploy di Vercel langsung terhubung ke database Firestore dan ekosistem real-time yang sama.
+- Jika muncul kendala pada versi Node di Vercel, pastikan **Node.js Version** di **Project Settings → General** diatur ke `22.x` (sudah terkonfigurasi otomatis di `package.json`).
+
+---
+
 ## Catatan Penting (Firebase)
 
 Jika nanti Anda mengaktifkan Firebase Authentication atau membatasi domain API Key di Google Cloud / Firebase Console:
 - Tambahkan domain Vercel Anda (misalnya `ruang-meta.vercel.app`) ke **Firebase Console → Authentication → Settings → Authorized domains** serta daftar **HTTP referrers** API key jika pembatasan domain diaktifkan.
 
-Setiap kali Anda melakukan `git push` ke branch `main` di GitHub, Vercel akan otomatis membangun ulang dan memperbarui versi live aplikasi Anda.
+Setiap kali Anda melakukan `git push` ke branch `main` di GitHub, GitHub Actions akan menjalankan verifikasi `npm run lint` & `npm run build`, dan Vercel akan otomatis membangun ulang serta memperbarui versi live aplikasi Anda (header `no-cache` di `vercel.json` memastikan pengguna langsung menerima versi terbaru).

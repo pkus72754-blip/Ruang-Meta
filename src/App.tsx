@@ -22,6 +22,7 @@ import {
   DEFAULT_STUDENT_TOKEN,
   SCHOOL_ROOMS,
   TEACHER_DEFAULT_PIN,
+  WORLD_WIDTH,
   materialToLearningModule,
   materialToVideoLesson,
   packageToMaterials,
@@ -1420,7 +1421,7 @@ export default function App() {
           onTeleportToParticipant={(peer) => {
             soundFX.playTeleport();
             setTeleportTarget({
-              x: Math.min(2720, Math.max(80, peer.x + 28)),
+              x: Math.min(WORLD_WIDTH - 80, Math.max(80, peer.x + 28)),
               y: Math.min(1720, Math.max(80, peer.y + 12)),
               seq: Date.now(),
             });

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Clapperboard,
   Compass,
   Cpu,
   Dumbbell,
@@ -45,6 +46,7 @@ const ROOM_ICONS: Record<RoomId, React.ReactNode> = {
   kelas: <School className="w-4 h-4 text-sky-500" />,
   'lab-komputer': <Cpu className="w-4 h-4 text-indigo-500" />,
   perpustakaan: <Library className="w-4 h-4 text-emerald-500" />,
+  'kelas-multimedia': <Clapperboard className="w-4 h-4 text-pink-500" />,
   lorong: <MapPin className="w-4 h-4 text-slate-500" />,
   'lab-biologi': <Microscope className="w-4 h-4 text-green-600" />,
   'lab-kimia': <FlaskConical className="w-4 h-4 text-violet-500" />,

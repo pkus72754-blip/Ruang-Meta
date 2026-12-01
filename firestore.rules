@@ -55,7 +55,7 @@ service cloud.firestore {
         isOptionalString(data, 'pdfUrl', 1000) &&
         isOptionalString(data, 'externalUrl', 1000) &&
         isOptionalString(data, 'instructor', 80) &&
-        (!('roomId' in data) || data.roomId in ['kelas', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'semua']) &&
+        (!('roomId' in data) || data.roomId in ['kelas', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'kelas-multimedia', 'semua']) &&
         (!('durationSec' in data) || (data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 36000)) &&
         (!('readMinutes' in data) || (data.readMinutes is number && data.readMinutes >= 0 && data.readMinutes <= 600)) &&
         data.createdAt is number && data.createdAt >= 0 &&
@@ -124,8 +124,8 @@ service cloud.firestore {
         isNonEmptyString(data.className, 40) &&
         data.role in ['siswa', 'guru'] &&
         isNonEmptyString(data.avatarId, 40) &&
-        data.roomId in ['kelas', 'lorong', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'kantin', 'lapangan'] &&
-        data.x is number && data.x >= 0 && data.x <= 2800 &&
+        data.roomId in ['kelas', 'lorong', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'kelas-multimedia', 'kantin', 'lapangan'] &&
+        data.x is number && data.x >= 0 && data.x <= 3680 &&
         data.y is number && data.y >= 0 && data.y <= 1800 &&
         data.facingX is number && data.facingX >= -1 && data.facingX <= 1 &&
         data.facingY is number && data.facingY >= -1 && data.facingY <= 1 &&
@@ -151,7 +151,7 @@ service cloud.firestore {
         isNonEmptyString(data.className, 40) &&
         isNonEmptyString(data.text, 400) &&
         isNonEmptyString(data.tokenGroup, 24) &&
-        data.roomId in ['kelas', 'lorong', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'kantin', 'lapangan'] &&
+        data.roomId in ['kelas', 'lorong', 'lab-komputer', 'perpustakaan', 'lab-biologi', 'lab-kimia', 'kelas-multimedia', 'kantin', 'lapangan'] &&
         data.timestamp is number && data.timestamp >= 0;
     }
 

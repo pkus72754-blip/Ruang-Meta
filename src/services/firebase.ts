@@ -369,6 +369,7 @@ const VALID_MATERIAL_ROOMS = new Set([
   'perpustakaan',
   'lab-biologi',
   'lab-kimia',
+  'kelas-multimedia',
   'semua',
 ]);
 
@@ -460,6 +461,7 @@ const VALID_WORLD_ROOMS = new Set<RoomId>([
   'perpustakaan',
   'lab-biologi',
   'lab-kimia',
+  'kelas-multimedia',
   'kantin',
   'lapangan',
 ]);
@@ -473,7 +475,7 @@ function sanitizePresencePayload(p: ParticipantPresence): ParticipantPresence {
     role: p.role === 'guru' ? 'guru' : 'siswa',
     avatarId: (p.avatarId || 'sky-scholar').trim().slice(0, 40),
     roomId: room,
-    x: Math.max(0, Math.min(2800, Number(p.x) || 490)),
+    x: Math.max(0, Math.min(3680, Number(p.x) || 490)),
     y: Math.max(0, Math.min(1800, Number(p.y) || 575)),
     facingX: Math.max(-1, Math.min(1, Number(p.facingX) || 0)),
     facingY: Math.max(-1, Math.min(1, Number(p.facingY) || 1)),
@@ -769,6 +771,42 @@ export async function seedStarterDataIfNeeded(
   try {
     const existingSettings = await getDoc(settingsRef);
     if (existingSettings.exists() && existingSettings.data()?.seeded) {
+      let alreadySeededMultimedia = false;
+      try {
+        alreadySeededMultimedia =
+          localStorage.getItem('kbm_seeded_multimedia_v1') === '1';
+      } catch {
+        alreadySeededMultimedia = false;
+      }
+      if (!alreadySeededMultimedia) {
+        const mmSnap = await getDocs(
+          query(
+            collection(db, COLLECTIONS.materi),
+            where('roomId', '==', 'kelas-multimedia')
+          )
+        );
+        if (mmSnap.empty) {
+          const mmDefaults = defaultMaterials.filter(
+            (m) => m.roomId === 'kelas-multimedia'
+          );
+          if (mmDefaults.length > 0) {
+            const mmBatch = writeBatch(db);
+            for (const item of mmDefaults) {
+              const sanitized = sanitizeMaterialPayload(item);
+              mmBatch.set(
+                doc(db, COLLECTIONS.materi, sanitized.id as string),
+                sanitized
+              );
+            }
+            await mmBatch.commit();
+          }
+        }
+        try {
+          localStorage.setItem('kbm_seeded_multimedia_v1', '1');
+        } catch {
+          // ignore storage access issues
+        }
+      }
       return;
     }
 

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
+  Clapperboard,
   Cpu,
   ExternalLink,
   FileText,
@@ -48,6 +49,7 @@ const ROOM_ICONS: Record<Exclude<LearningRoomId, 'kelas'>, React.ReactNode> = {
   perpustakaan: <Library className="w-5 h-5" />,
   'lab-biologi': <Microscope className="w-5 h-5" />,
   'lab-kimia': <FlaskConical className="w-5 h-5" />,
+  'kelas-multimedia': <Clapperboard className="w-5 h-5" />,
 };
 
 const TYPE_META: Record<ContentType, { label: string; shortLabel: string }> = {

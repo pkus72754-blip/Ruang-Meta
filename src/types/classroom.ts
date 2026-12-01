@@ -11,7 +11,8 @@ export type LearningRoomId =
   | 'lab-komputer'
   | 'perpustakaan'
   | 'lab-biologi'
-  | 'lab-kimia';
+  | 'lab-kimia'
+  | 'kelas-multimedia';
 
 export type MaterialRoomTarget = LearningRoomId | 'semua';
 
@@ -208,6 +209,7 @@ export type RoomId =
   | 'perpustakaan'
   | 'lab-biologi'
   | 'lab-kimia'
+  | 'kelas-multimedia'
   | 'kantin'
   | 'lapangan';
 

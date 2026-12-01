@@ -853,9 +853,16 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
       ctx.fillStyle = '#F5EFE6';
       ctx.fillRect(1880, 32, 888, 636);
 
+      // 3b) Ruang Kelas Multimedia (Studio acoustic dark-rose/slate tile)
+      ctx.fillStyle = '#FDF2F8';
+      ctx.fillRect(2788, 32, 860, 636);
+      ctx.fillStyle = 'rgba(236, 72, 153, 0.08)';
+      drawRoundedRect(ctx, 2990, 210, 456, 260, 18);
+      ctx.fill();
+
       // 4) Lorong Kelas (Bright terrazzo corridor)
       ctx.fillStyle = '#F1F5F9';
-      ctx.fillRect(32, 688, 2736, 262);
+      ctx.fillRect(32, 688, 3616, 262);
 
       // 5) Lab Biologi (Mint clean science tile)
       ctx.fillStyle = '#ECFDF5';
@@ -877,21 +884,21 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
         }
       }
 
-      // 8) Lapangan Olahraga (Outdoor grass + court)
+      // 8) Lapangan Olahraga & Taman (Outdoor grass + court)
       ctx.fillStyle = '#86EFAC';
-      ctx.fillRect(2020, 970, 748, 798);
+      ctx.fillRect(2020, 970, 1628, 798);
       // Grass stripes
       ctx.fillStyle = 'rgba(22, 163, 74, 0.12)';
       for (let gy = 970; gy < 1768; gy += 60) {
         if (((gy - 970) / 60) % 2 === 0) {
-          ctx.fillRect(2020, gy, 748, 30);
+          ctx.fillRect(2020, gy, 1628, 30);
         }
       }
 
       // Subtle tile grid across indoor rooms
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
       ctx.lineWidth = 1;
-      for (let gx = 32; gx < 2768; gx += 64) {
+      for (let gx = 32; gx < 3648; gx += 64) {
         ctx.beginPath();
         ctx.moveTo(gx, 32);
         ctx.lineTo(gx, 950);
@@ -900,7 +907,7 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
       for (let gy = 32; gy < 950; gy += 64) {
         ctx.beginPath();
         ctx.moveTo(32, gy);
-        ctx.lineTo(2768, gy);
+        ctx.lineTo(3648, gy);
         ctx.stroke();
       }
 
@@ -971,6 +978,7 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
       ctx.fillStyle = '#CBD5E1';
       ctx.fillRect(940, 32, 20, 636);
       ctx.fillRect(1860, 32, 20, 636);
+      ctx.fillRect(2768, 32, 20, 636);
 
       // Top Wing -> Lorong Wall segments (doorways open!)
       const topWallSegs: Rect[] = [
@@ -980,6 +988,8 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
         { x: 1490, y: 668, w: 390, h: 20 },
         { x: 1880, y: 668, w: 360, h: 20 },
         { x: 2400, y: 668, w: 368, h: 20 },
+        { x: 2788, y: 668, w: 350, h: 20 },
+        { x: 3298, y: 668, w: 350, h: 20 },
       ];
       for (const s of topWallSegs) {
         ctx.fillStyle = '#CBD5E1';
@@ -997,7 +1007,7 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
         { x: 1360, y: 950, w: 245, h: 20 },
         { x: 1755, y: 950, w: 265, h: 20 },
         { x: 2020, y: 950, w: 270, h: 20 },
-        { x: 2490, y: 950, w: 278, h: 20 },
+        { x: 2490, y: 950, w: 1158, h: 20 },
       ];
       for (const s of botWallSegs) {
         ctx.fillStyle = '#CBD5E1';
@@ -1017,6 +1027,7 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
         { x: 410, y: 668, w: 160, label: 'PINTU KELUAR → LORONG' },
         { x: 1330, y: 668, w: 160, label: 'LAB KOMPUTER' },
         { x: 2240, y: 668, w: 160, label: 'PERPUSTAKAAN' },
+        { x: 3138, y: 668, w: 160, label: 'KELAS MULTIMEDIA' },
         { x: 285, y: 950, w: 150, label: 'LAB BIOLOGI' },
         { x: 945, y: 950, w: 150, label: 'LAB KIMIA' },
         { x: 1605, y: 950, w: 150, label: 'KANTIN SMA' },
@@ -1481,12 +1492,106 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
       ctx.fillStyle = '#CCFBF1';
       ctx.fillText('MEJA PUSTAKAWAN', 2040, 570);
 
+      // === ROOM 3B: RUANG KELAS MULTIMEDIA ===
+      // Banner
+      ctx.fillStyle = '#831843';
+      drawRoundedRect(ctx, 3058, 38, 320, 34, 8);
+      ctx.fill();
+      ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#FCE7F3';
+      ctx.textAlign = 'center';
+      ctx.fillText('RUANG KELAS MULTIMEDIA · STUDIO 4K', 3218, 55);
+
+      // Main 4K Cinema Projection Screen (in front of hotspot)
+      ctx.fillStyle = '#0F172A';
+      drawRoundedRect(ctx, 3088, 78, 260, 46, 8);
+      ctx.fill();
+      const mmGrad = ctx.createLinearGradient(3096, 84, 3340, 118);
+      mmGrad.addColorStop(0, '#DB2777');
+      mmGrad.addColorStop(0.5, '#7C3AED');
+      mmGrad.addColorStop(1, '#0EA5E9');
+      ctx.fillStyle = mmGrad;
+      drawRoundedRect(ctx, 3096, 84, 244, 34, 5);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.beginPath();
+      ctx.moveTo(3211, 93);
+      ctx.lineTo(3229, 101);
+      ctx.lineTo(3211, 109);
+      ctx.closePath();
+      ctx.fill();
+
+      // Meja Mixing Audio & Video (2840, 190, 190x64)
+      ctx.fillStyle = '#1E293B';
+      drawRoundedRect(ctx, 2840, 190, 190, 64, 8);
+      ctx.fill();
+      ctx.fillStyle = '#334155';
+      drawRoundedRect(ctx, 2848, 198, 174, 48, 5);
+      ctx.fill();
+      // Audio faders & dual preview monitors
+      for (let f = 0; f < 6; f++) {
+        ctx.fillStyle = f % 2 === 0 ? '#EC4899' : '#38BDF8';
+        ctx.fillRect(2860 + f * 14, 212 + ((f * 7) % 14), 6, 18);
+      }
+      ctx.fillStyle = '#0EA5E9';
+      ctx.fillRect(2952, 206, 58, 30);
+
+      // Green Screen & Podcast Studio Booth (3425, 150, 180x96)
+      ctx.fillStyle = '#15803D';
+      drawRoundedRect(ctx, 3425, 150, 180, 96, 10);
+      ctx.fill();
+      ctx.fillStyle = '#22C55E';
+      drawRoundedRect(ctx, 3433, 158, 164, 42, 6);
+      ctx.fill();
+      ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText('GREEN SCREEN & PODCAST', 3515, 179);
+      // Camera & Ring Light icon on studio floor
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(3495, 214, 40, 22);
+      ctx.strokeStyle = '#FDE047';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(3465, 224, 9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Editing & Animation Workstations (2840,380 & 3390,380)
+      for (const ew of [
+        { x: 2840, y: 380, w: 200, h: 64 },
+        { x: 3390, y: 380, w: 200, h: 64 },
+      ]) {
+        ctx.fillStyle = '#312E81';
+        drawRoundedRect(ctx, ew.x, ew.y, ew.w, ew.h, 8);
+        ctx.fill();
+        ctx.fillStyle = '#E0E7FF';
+        drawRoundedRect(ctx, ew.x + 6, ew.y + 6, ew.w - 12, ew.h - 12, 6);
+        ctx.fill();
+        for (let m = 0; m < 2; m++) {
+          const mx = ew.x + 24 + m * 86;
+          ctx.fillStyle = '#0F172A';
+          drawRoundedRect(ctx, mx, ew.y + 12, 66, 30, 4);
+          ctx.fill();
+          ctx.fillStyle = m === 0 ? '#F472B6' : '#38BDF8';
+          drawRoundedRect(ctx, mx + 4, ew.y + 16, 58, 22, 2);
+          ctx.fill();
+        }
+      }
+
+      // Camera & Lighting Gear Rack (2840, 545, 150x52)
+      ctx.fillStyle = '#475569';
+      drawRoundedRect(ctx, 2840, 545, 150, 52, 8);
+      ctx.fill();
+      ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillText('RAK KAMERA & MIC', 2915, 571);
+
       // === LORONG KELAS LOCKERS & MADING ===
       for (const locker of [
         { x: 90, y: 692, w: 240, h: 32 },
         { x: 640, y: 692, w: 250, h: 32 },
         { x: 1560, y: 692, w: 240, h: 32 },
         { x: 1940, y: 692, w: 240, h: 32 },
+        { x: 2820, y: 692, w: 240, h: 32 },
       ]) {
         ctx.fillStyle = '#1E40AF';
         drawRoundedRect(ctx, locker.x, locker.y, locker.w, locker.h, 4);
@@ -1718,6 +1823,25 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(2692, 988 + wave * 0.3, 38, 12);
 
+      // Expanded Futsal Pitch & Taman Gazebo (right side of Lapangan)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(2840, 1095, 680, 420);
+      ctx.beginPath();
+      ctx.moveTo(3180, 1095);
+      ctx.lineTo(3180, 1515);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(3180, 1305, 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#92400E';
+      drawRoundedRect(ctx, 3060, 1585, 200, 52, 10);
+      ctx.fill();
+      ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#FEF3C7';
+      ctx.textAlign = 'center';
+      ctx.fillText('GAZEBO TAMAN SEKOLAH', 3160, 1611);
+
       // === CAMPUS NPCs ===
       for (const npc of CAMPUS_NPCS) {
         drawAvatarCharacter(
@@ -1864,7 +1988,7 @@ export const ClassroomCanvas: React.FC<ClassroomCanvasProps> = ({
       {
         ctx.save();
         ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
-        drawRoundedRect(ctx, 14, 14, 270, 44, 10);
+        drawRoundedRect(ctx, 14, 14, 328, 44, 10);
         ctx.fill();
         ctx.strokeStyle = currentRoom.accentHex;
         ctx.lineWidth = 1.6;

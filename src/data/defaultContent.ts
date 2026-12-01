@@ -27,6 +27,11 @@ export const MATERIAL_ROOM_OPTIONS: {
   { id: 'perpustakaan', label: 'Perpustakaan SMA', shortLabel: 'Perpustakaan' },
   { id: 'lab-biologi', label: 'Lab Biologi', shortLabel: 'Lab Biologi' },
   { id: 'lab-kimia', label: 'Lab Kimia', shortLabel: 'Lab Kimia' },
+  {
+    id: 'kelas-multimedia',
+    label: 'Ruang Kelas Multimedia',
+    shortLabel: 'Kelas Multimedia',
+  },
   { id: 'semua', label: 'Semua Ruangan (Umum)', shortLabel: 'Semua Ruang' },
 ];
 
@@ -40,7 +45,7 @@ export const SPAWN_POINTS: SpawnPointOption[] = [
 export const VIEW_WIDTH = 1200;
 export const VIEW_HEIGHT = 800;
 
-export const WORLD_WIDTH = 2800;
+export const WORLD_WIDTH = 3680;
 export const WORLD_HEIGHT = 1800;
 
 export const SCHOOL_ROOMS: SchoolRoomConfig[] = [
@@ -75,11 +80,21 @@ export const SCHOOL_ROOMS: SchoolRoomConfig[] = [
     mapColor: '#D1FAE5',
   },
   {
+    id: 'kelas-multimedia',
+    name: 'Ruang Kelas Multimedia',
+    shortName: 'Kelas Multimedia',
+    subtitle: 'Studio Video, Podcast, Desain Grafis & Layar Sinema 4K',
+    bounds: { x: 2788, y: 32, w: 860, h: 636 },
+    spawnPos: { x: 3218, y: 585 },
+    accentHex: '#EC4899',
+    mapColor: '#FCE7F3',
+  },
+  {
     id: 'lorong',
     name: 'Lorong Kelas & Mading',
     shortName: 'Lorong Sekolah',
     subtitle: 'Penghubung Ruang Kelas, Loker Siswa & Mading OSIS',
-    bounds: { x: 32, y: 688, w: 2736, h: 262 },
+    bounds: { x: 32, y: 688, w: 3616, h: 262 },
     spawnPos: { x: 1380, y: 820 },
     accentHex: '#64748B',
     mapColor: '#F1F5F9',
@@ -116,10 +131,10 @@ export const SCHOOL_ROOMS: SchoolRoomConfig[] = [
   },
   {
     id: 'lapangan',
-    name: 'Lapangan Olahraga',
+    name: 'Lapangan Olahraga & Taman',
     shortName: 'Lapangan',
-    subtitle: 'Lapangan Basket, Futsal & Tiang Bendera',
-    bounds: { x: 2020, y: 970, w: 748, h: 798 },
+    subtitle: 'Lapangan Basket, Futsal, Tiang Bendera & Taman Sekolah',
+    bounds: { x: 2020, y: 970, w: 1628, h: 798 },
     spawnPos: { x: 2390, y: 1055 },
     accentHex: '#E11D48',
     mapColor: '#FEE2E2',
@@ -257,6 +272,15 @@ export const ROOM_HOTSPOTS: RoomHotspot[] = [
     targetLearningRoom: 'lab-kimia',
   },
   {
+    id: 'hotspot-kelas-multimedia',
+    roomId: 'kelas-multimedia',
+    title: 'Ruang Kelas Multimedia',
+    actionLabel: 'Buka Video, Materi, PDF & Link Kelas Multimedia',
+    triggerRect: { x: 3068, y: 40, w: 300, h: 160 },
+    accentHex: '#EC4899',
+    targetLearningRoom: 'kelas-multimedia',
+  },
+  {
     id: 'hotspot-lorong-mading',
     roomId: 'lorong',
     title: 'Mading OSIS SMA',
@@ -333,6 +357,7 @@ export const CLASSROOM_OBSTACLES: Rect[] = [
   // Vertical walls in Top Wing (y: 32..668)
   { x: 940, y: 32, w: 20, h: 636 },
   { x: 1860, y: 32, w: 20, h: 636 },
+  { x: 2768, y: 32, w: 20, h: 636 },
 
   // Horizontal wall separating Top Wing & Lorong (y: 668..688) with wide doorways
   { x: 32, y: 668, w: 378, h: 20 }, // kelas left of door (door: 410..570)
@@ -341,6 +366,8 @@ export const CLASSROOM_OBSTACLES: Rect[] = [
   { x: 1490, y: 668, w: 390, h: 20 }, // lab-komputer right of door
   { x: 1880, y: 668, w: 360, h: 20 }, // perpustakaan left of door (door: 2240..2400)
   { x: 2400, y: 668, w: 368, h: 20 }, // perpustakaan right of door
+  { x: 2788, y: 668, w: 350, h: 20 }, // kelas-multimedia left of door (door: 3138..3298)
+  { x: 3298, y: 668, w: 350, h: 20 }, // kelas-multimedia right of door
 
   // Horizontal wall separating Lorong & Bottom Wing (y: 950..970) with wide doorways
   { x: 32, y: 950, w: 253, h: 20 }, // lab-biologi left of door (door: 285..435)
@@ -350,7 +377,7 @@ export const CLASSROOM_OBSTACLES: Rect[] = [
   { x: 1360, y: 950, w: 245, h: 20 }, // kantin left of door (door: 1605..1755)
   { x: 1755, y: 950, w: 265, h: 20 }, // kantin right of door
   { x: 2020, y: 950, w: 270, h: 20 }, // lapangan left of gate (gate: 2290..2490)
-  { x: 2490, y: 950, w: 278, h: 20 }, // lapangan right of gate
+  { x: 2490, y: 950, w: 1158, h: 20 }, // lapangan right of gate to campus right wall
 
   // Vertical walls in Bottom Wing (y: 970..1768)
   { x: 680, y: 970, w: 20, h: 798 },
@@ -408,9 +435,17 @@ export const CLASSROOM_OBSTACLES: Rect[] = [
   { x: 1590, y: 1360, w: 180, h: 68 },
   { x: 1440, y: 1590, w: 480, h: 64 },
 
-  // --- Lapangan Olahraga Furniture ---
+  // --- Ruang Kelas Multimedia Furniture ---
+  { x: 2840, y: 190, w: 190, h: 64 }, // Meja Mixing Audio & Video
+  { x: 2840, y: 380, w: 200, h: 64 }, // Workstation Editing 1
+  { x: 3390, y: 380, w: 200, h: 64 }, // Workstation Editing 2
+  { x: 3425, y: 150, w: 180, h: 96 }, // Green Screen & Podcast Booth
+  { x: 2840, y: 545, w: 150, h: 52 }, // Rak Kamera & Lighting
+
+  // --- Lapangan Olahraga & Taman Furniture ---
   { x: 2045, y: 1180, w: 48, h: 340 }, // Bleachers
   { x: 2665, y: 1015, w: 50, h: 50 }, // Tiang Bendera base
+  { x: 3060, y: 1585, w: 200, h: 52 }, // Gazebo Taman Sekolah
 ];
 
 export const NPC_STUDENTS: NpcStudent[] = [
@@ -580,6 +615,18 @@ export const CAMPUS_NPCS: CampusNpc[] = [
     skinColor: '#D9A077',
     hairColor: '#1E293B',
     hairStyle: 'cap',
+  },
+  {
+    id: 'cnpc-multimedia',
+    name: 'Kak Sinta',
+    x: 2935,
+    y: 285,
+    shirtColor: '#E11D48',
+    accentColor: '#F472B6',
+    skinColor: '#F3C6A5',
+    hairColor: '#3B2314',
+    hairStyle: 'ponytail',
+    isStaff: true,
   },
 ];
 
@@ -843,6 +890,32 @@ export const DEFAULT_MATERIALS: ClassMaterialItem[] = [
     roomId: 'lab-kimia',
     createdAt: BASE_SEED_TIME + 24000,
     updatedAt: BASE_SEED_TIME + 24000,
+  },
+  {
+    id: 'multimedia-modul-produksi',
+    contentType: 'teks',
+    title: 'Dasar Produksi Video, Audio & Desain Grafis SMA',
+    subject: 'Multimedia · Studio',
+    summary:
+      'Panduan lengkap komposisi kamera (Rule of Thirds), pencahayaan 3 titik, serta penyuntingan video edukasi.',
+    content: `Selamat datang di Ruang Kelas Multimedia SMA Pak GuruAI! Ruang ini dirancang untuk mengasah kreativitas konten digital, desain visual, dan produksi audio-video.\n\n- Komposisi Visual: Terapkan aturan sepertiga (Rule of Thirds) agar objek utama terlihat seimbang.\n- Pencahayaan 3 Titik: Gunakan Key Light, Fill Light, dan Back Light untuk hasil rekaman studio yang bersih.\n- Kualitas Audio: Rekam suara di area tenang dengan jarak mikrofon konsisten sebelum menyatukannya di timeline editing.`,
+    readMinutes: 5,
+    roomId: 'kelas-multimedia',
+    createdAt: BASE_SEED_TIME + 25000,
+    updatedAt: BASE_SEED_TIME + 25000,
+  },
+  {
+    id: 'multimedia-link-desain',
+    contentType: 'tautan',
+    title: 'Studio Desain Grafis Online (Photopea Editor)',
+    subject: 'Multimedia · Desain Grafis',
+    summary:
+      'Tautan editor grafis berbasis web gratis untuk praktik desain poster, thumbnail, dan manipulasi layer.',
+    externalUrl: 'https://www.photopea.com',
+    readMinutes: 4,
+    roomId: 'kelas-multimedia',
+    createdAt: BASE_SEED_TIME + 26000,
+    updatedAt: BASE_SEED_TIME + 26000,
   },
 ];
 

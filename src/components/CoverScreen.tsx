@@ -331,7 +331,7 @@ export const CoverScreen: React.FC<CoverScreenProps> = ({
                   <span>Kelas, Lab &amp; Perpustakaan</span>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Jelajahi Kelas XI IPA, Lab Komputer, Perpustakaan, Lab Biologi, Lab Kimia, Lorong, Kantin, hingga Lapangan lengkap dengan Video, Modul, Link URL, dan PDF.
+                  Jelajahi Kelas XI IPA, Lab Komputer, Perpustakaan, Kelas Multimedia, Lab Biologi, Lab Kimia, Lorong, Kantin, hingga Lapangan lengkap dengan Video, Modul, Link URL, dan PDF.
                 </p>
               </div>
 

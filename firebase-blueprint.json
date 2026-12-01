@@ -101,8 +101,8 @@
         },
         "roomId": {
           "type": "string",
-          "enum": ["kelas", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "semua"],
-          "description": "Ruangan target tempat materi dapat diakses (Kelas, Lab, atau Perpustakaan)."
+          "enum": ["kelas", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "kelas-multimedia", "semua"],
+          "description": "Ruangan target tempat materi dapat diakses (Kelas, Lab, Perpustakaan, atau Kelas Multimedia)."
         },
         "createdAt": {
           "type": "number",
@@ -279,7 +279,7 @@
         },
         "roomId": {
           "type": "string",
-          "enum": ["kelas", "lorong", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "kantin", "lapangan"],
+          "enum": ["kelas", "lorong", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "kelas-multimedia", "kantin", "lapangan"],
           "description": "Ruangan tempat peserta berada saat ini."
         },
         "x": {
@@ -382,7 +382,7 @@
         },
         "roomId": {
           "type": "string",
-          "enum": ["kelas", "lorong", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "kantin", "lapangan"],
+          "enum": ["kelas", "lorong", "lab-komputer", "perpustakaan", "lab-biologi", "lab-kimia", "kelas-multimedia", "kantin", "lapangan"],
           "description": "Ruangan tempat pengirim mengirim pesan."
         },
         "timestamp": {

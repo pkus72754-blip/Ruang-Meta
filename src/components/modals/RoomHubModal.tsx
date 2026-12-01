@@ -26,8 +26,11 @@ import {
   LearningRoomId,
   UserRole,
 } from '../../types/classroom';
-import { normalizeSafeUrl, parsePdfOrDriveUrl } from '../../utils/media';
-import { parseYouTubeUrl } from '../../utils/youtube';
+import {
+  normalizeSafeUrl,
+  parsePdfOrDriveUrl,
+  parseVideoSourceUrl,
+} from '../../utils/media';
 
 interface RoomHubModalProps {
   roomId: Exclude<LearningRoomId, 'kelas'>;
@@ -53,7 +56,7 @@ const ROOM_ICONS: Record<Exclude<LearningRoomId, 'kelas'>, React.ReactNode> = {
 };
 
 const TYPE_META: Record<ContentType, { label: string; shortLabel: string }> = {
-  video: { label: 'Video YouTube', shortLabel: 'Video' },
+  video: { label: 'Video Pembelajaran', shortLabel: 'Video' },
   teks: { label: 'Modul Materi', shortLabel: 'Materi' },
   pdf: { label: 'Dokumen PDF', shortLabel: 'PDF' },
   tautan: { label: 'Link URL', shortLabel: 'Link URL' },
@@ -163,9 +166,11 @@ export const RoomHubModal: React.FC<RoomHubModalProps> = ({
       : completedModuleIds.includes(activeItem.id)
     : false;
 
-  const ytParsed = useMemo(() => {
+  const videoParsed = useMemo(() => {
     if (!activeItem || activeItem.contentType !== 'video') return null;
-    return parseYouTubeUrl(activeItem.youtubeUrl || '');
+    return parseVideoSourceUrl(
+      activeItem.youtubeUrl || activeItem.externalUrl || ''
+    );
   }, [activeItem]);
 
   const pdfParsed = useMemo(() => {
@@ -182,11 +187,25 @@ export const RoomHubModal: React.FC<RoomHubModalProps> = ({
     return normalizeSafeUrl(activeItem.externalUrl || activeItem.pdfUrl || '');
   }, [activeItem]);
 
+  const externalDriveParsed = useMemo(() => {
+    if (!safeExternalUrl) return null;
+    return parsePdfOrDriveUrl(safeExternalUrl);
+  }, [safeExternalUrl]);
+
+  const linkPreviewEmbedUrl =
+    externalDriveParsed?.isGoogleDrive && externalDriveParsed.embedUrl
+      ? externalDriveParsed.embedUrl
+      : safeExternalUrl;
+
   const fullscreenEmbedUrl =
-    activeItem?.contentType === 'pdf' && pdfParsed?.isValidUrl
+    activeItem?.contentType === 'video' &&
+    videoParsed?.kind === 'gdrive' &&
+    videoParsed.embedUrl
+      ? videoParsed.embedUrl
+      : activeItem?.contentType === 'pdf' && pdfParsed?.isValidUrl
       ? pdfParsed.embedUrl
-      : activeItem?.contentType === 'tautan' && safeExternalUrl
-      ? safeExternalUrl
+      : activeItem?.contentType === 'tautan' && linkPreviewEmbedUrl
+      ? linkPreviewEmbedUrl
       : '';
 
   useEffect(() => {
@@ -303,13 +322,23 @@ export const RoomHubModal: React.FC<RoomHubModalProps> = ({
                 }`}
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{isCompleted ? 'Sudah Dibaca' : 'Tandai Dibaca (+25 XP)'}</span>
+                <span>
+                  {activeItem.contentType === 'video'
+                    ? isCompleted
+                      ? 'Selesai Ditonton'
+                      : 'Tandai Selesai (+30 XP)'
+                    : isCompleted
+                    ? 'Sudah Dibaca'
+                    : 'Tandai Dibaca (+25 XP)'}
+                </span>
               </button>
               <a
                 href={
-                  activeItem.contentType === 'pdf' && pdfParsed?.openUrl
+                  activeItem.contentType === 'video' && videoParsed?.openUrl
+                    ? videoParsed.openUrl
+                    : activeItem.contentType === 'pdf' && pdfParsed?.openUrl
                     ? pdfParsed.openUrl
-                    : fullscreenEmbedUrl
+                    : safeExternalUrl || fullscreenEmbedUrl
                 }
                 target="_blank"
                 rel="noopener noreferrer"
@@ -565,23 +594,71 @@ export const RoomHubModal: React.FC<RoomHubModalProps> = ({
 
                 {/* VIDEO PLAYER */}
                 {activeItem.contentType === 'video' && (
-                  ytParsed?.embedUrl ? (
+                  videoParsed?.kind === 'youtube' && videoParsed.embedUrl ? (
                     <div className="aspect-video rounded-xl overflow-hidden bg-slate-950 border-4 border-slate-800 dark:border-slate-700 shadow-inner">
                       <iframe
-                        src={ytParsed.embedUrl}
+                        src={videoParsed.embedUrl}
                         title={activeItem.title}
                         className="w-full h-full"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
                       />
                     </div>
-                  ) : safeExternalUrl ? (
+                  ) : videoParsed?.kind === 'gdrive' && videoParsed.embedUrl ? (
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-950 overflow-hidden shadow-inner">
+                      <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+                        <span className="flex items-center gap-2 font-semibold text-sky-400">
+                          <MonitorPlay className="w-4 h-4" />
+                          <span>Google Drive Video Player</span>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsFullscreenViewer(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white cursor-pointer"
+                          >
+                            <Maximize2 className="w-3.5 h-3.5" />
+                            <span>Layar Penuh</span>
+                          </button>
+                          {videoParsed.openUrl && (
+                            <a
+                              href={videoParsed.openUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 text-slate-200 hover:bg-slate-800"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>Buka di Drive</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <div className="aspect-video bg-slate-950">
+                        <iframe
+                          src={videoParsed.embedUrl}
+                          title={activeItem.title}
+                          className="w-full h-full border-0"
+                          allow="autoplay; fullscreen"
+                          allowFullScreen
+                        />
+                      </div>
+                    </div>
+                  ) : videoParsed?.kind === 'direct-video' &&
+                    videoParsed.directVideoUrl ? (
+                    <div className="aspect-video rounded-xl overflow-hidden bg-slate-950 border-4 border-slate-800 dark:border-slate-700 shadow-inner">
+                      <video
+                        src={videoParsed.directVideoUrl}
+                        controls
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  ) : videoParsed?.openUrl || safeExternalUrl ? (
                     <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between gap-3">
                       <span className="text-sm text-slate-700 dark:text-slate-300">
                         Buka tautan video pembelajaran di tab baru:
                       </span>
                       <a
-                        href={safeExternalUrl}
+                        href={videoParsed?.openUrl || safeExternalUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shrink-0"
@@ -592,7 +669,7 @@ export const RoomHubModal: React.FC<RoomHubModalProps> = ({
                     </div>
                   ) : (
                     <div className="p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-sm text-slate-500 dark:text-slate-400">
-                      URL YouTube belum tersedia untuk video ini.
+                      URL video YouTube atau Google Drive belum tersedia untuk video ini.
                     </div>
                   )
                 )}
@@ -692,10 +769,11 @@ export const RoomHubModal: React.FC<RoomHubModalProps> = ({
                           </button>
                         </div>
                         <iframe
-                          src={safeExternalUrl}
+                          src={linkPreviewEmbedUrl}
                           title={activeItem.title}
                           className="w-full h-[360px] border-0 bg-white"
                           sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                          allow="autoplay; fullscreen"
                           allowFullScreen
                         />
                       </div>

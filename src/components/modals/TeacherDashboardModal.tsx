@@ -45,8 +45,11 @@ import {
   QuizQuestion,
   VideoLesson,
 } from '../../types/classroom';
-import { normalizeSafeUrl, parsePdfOrDriveUrl } from '../../utils/media';
-import { parseYouTubeUrl } from '../../utils/youtube';
+import {
+  normalizeSafeUrl,
+  parsePdfOrDriveUrl,
+  parseVideoSourceUrl,
+} from '../../utils/media';
 
 type DashboardTab = 'materi' | 'kuis' | 'rekap' | 'pengaturan' | 'database';
 
@@ -84,7 +87,7 @@ const CONTENT_TYPE_META: Record<
   { label: string; shortLabel: string; accent: string }
 > = {
   video: {
-    label: 'Video YouTube',
+    label: 'Video (YT / Drive)',
     shortLabel: 'Video',
     accent: 'text-sky-600 dark:text-sky-400',
   },
@@ -183,7 +186,10 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
     }
   }, [initialRoomTarget]);
 
-  const parsedYoutube = useMemo(() => parseYouTubeUrl(mYoutubeUrl), [mYoutubeUrl]);
+  const parsedVideo = useMemo(
+    () => parseVideoSourceUrl(mYoutubeUrl),
+    [mYoutubeUrl]
+  );
   const parsedPdf = useMemo(() => parsePdfOrDriveUrl(mPdfUrl), [mPdfUrl]);
   const safeExternal = useMemo(() => normalizeSafeUrl(mExternalUrl), [mExternalUrl]);
 
@@ -816,7 +822,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        { id: 'video', label: 'Video YouTube', icon: <MonitorPlay className="w-3.5 h-3.5" /> },
+                        { id: 'video', label: 'Video (YT / Drive)', icon: <MonitorPlay className="w-3.5 h-3.5" /> },
                         { id: 'pdf', label: 'Dokumen PDF', icon: <FileText className="w-3.5 h-3.5" /> },
                         { id: 'teks', label: 'Modul Teks', icon: <BookOpen className="w-3.5 h-3.5" /> },
                         { id: 'tautan', label: 'Tautan Interaktif', icon: <Globe className="w-3.5 h-3.5" /> },
@@ -890,29 +896,45 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
                 {mType === 'video' && (
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      URL YouTube (watch, youtu.be, shorts)
+                      URL Video (YouTube, Google Drive, atau MP4)
                     </label>
                     <input
                       type="url"
                       required
                       value={mYoutubeUrl}
                       onChange={(e) => setMYoutubeUrl(e.target.value)}
-                      placeholder="https://www.youtube.com/watch?v=... atau https://youtu.be/..."
+                      placeholder="https://drive.google.com/file/d/.../view atau https://youtu.be/..."
                       className="w-full px-3.5 py-2 rounded-lg text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white"
                     />
                     {mYoutubeUrl.trim() && (
                       <p className="mt-1.5 text-xs">
-                        {parsedYoutube.videoId ? (
+                        {parsedVideo.kind === 'youtube' && parsedVideo.videoId ? (
                           <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                            Video ID:{' '}
+                            YouTube ID:{' '}
                             <code className="font-mono font-bold">
-                              {parsedYoutube.videoId}
+                              {parsedVideo.videoId}
                             </code>{' '}
-                            · Siap diputar di Smartboard
+                            · Siap diputar di Smartboard & Ruang Belajar
+                          </span>
+                        ) : parsedVideo.kind === 'gdrive' && parsedVideo.videoId ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                            Google Drive File ID:{' '}
+                            <code className="font-mono font-bold">
+                              {parsedVideo.videoId}
+                            </code>{' '}
+                            · Siap diputar (pastikan izin akses link: Siapa saja yang memiliki link)
+                          </span>
+                        ) : parsedVideo.kind === 'direct-video' ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                            Video langsung (MP4/WebM) · Siap diputar
+                          </span>
+                        ) : parsedVideo.kind === 'external' ? (
+                          <span className="text-sky-600 dark:text-sky-400 font-medium">
+                            Tautan video eksternal valid · Dapat dibuka di tab baru
                           </span>
                         ) : (
                           <span className="text-amber-600 dark:text-amber-400">
-                            Format URL YouTube belum dikenali.
+                            Format URL video belum dikenali. Gunakan link YouTube atau Google Drive.
                           </span>
                         )}
                       </p>

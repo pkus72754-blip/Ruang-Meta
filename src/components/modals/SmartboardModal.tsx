@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ExternalLink,
   MonitorPlay,
   Pause,
   Play,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import { GamepadButtonEvent } from '../../hooks/useGamepad';
 import { UserRole, VideoLesson } from '../../types/classroom';
-import { parseYouTubeUrl } from '../../utils/youtube';
+import { parseVideoSourceUrl } from '../../utils/media';
 
 interface SmartboardModalProps {
   role: UserRole;
@@ -43,17 +44,21 @@ export const SmartboardModal: React.FC<SmartboardModalProps> = ({
   const lesson = lessons[safeIndex];
   const isWatched = lesson ? watchedVideoIds.includes(lesson.id) : false;
 
-  const ytParsed = useMemo(
-    () => parseYouTubeUrl(lesson?.youtubeUrl || lesson?.customVideoUrl || ''),
+  const videoParsed = useMemo(
+    () => parseVideoSourceUrl(lesson?.youtubeUrl || lesson?.customVideoUrl || ''),
     [lesson]
   );
 
   const hasSlides = Boolean(lesson?.slides && lesson.slides.length > 0);
-  const isYoutube = Boolean(ytParsed.embedUrl);
+  const isEmbedVideo =
+    (videoParsed.kind === 'youtube' || videoParsed.kind === 'gdrive') &&
+    Boolean(videoParsed.embedUrl);
+  const isDirectVideo =
+    videoParsed.kind === 'direct-video' && Boolean(videoParsed.directVideoUrl);
 
-  // Fallback interactive slide timer when no YouTube URL
+  // Fallback interactive slide timer when no embedded or direct video URL
   useEffect(() => {
-    if (!isPlaying || !lesson || isYoutube || lesson.customVideoUrl) return;
+    if (!isPlaying || !lesson || isEmbedVideo || isDirectVideo) return;
     const timer = window.setInterval(() => {
       setCurrentTime((prev) => {
         const next = prev + 0.25 * speed;
@@ -65,7 +70,7 @@ export const SmartboardModal: React.FC<SmartboardModalProps> = ({
       });
     }, 250);
     return () => window.clearInterval(timer);
-  }, [isPlaying, isYoutube, lesson, speed]);
+  }, [isDirectVideo, isEmbedVideo, isPlaying, lesson, speed]);
 
   // Gamepad controls inside Smartboard
   useEffect(() => {
@@ -74,7 +79,7 @@ export const SmartboardModal: React.FC<SmartboardModalProps> = ({
     if (btn === 'A') {
       if (!isWatched) {
         onMarkVideoWatched(lesson.id, lesson.title);
-      } else if (!isYoutube) {
+      } else if (!isEmbedVideo && !isDirectVideo) {
         setIsPlaying((p) => !p);
       }
     } else if (btn === 'UP' || btn === 'LB') {
@@ -91,14 +96,15 @@ export const SmartboardModal: React.FC<SmartboardModalProps> = ({
         setIsPlaying(true);
         return next;
       });
-    } else if (btn === 'LEFT' && !isYoutube) {
+    } else if (btn === 'LEFT' && !isEmbedVideo && !isDirectVideo) {
       setCurrentTime((t) => Math.max(0, t - 5));
-    } else if (btn === 'RIGHT' && !isYoutube) {
+    } else if (btn === 'RIGHT' && !isEmbedVideo && !isDirectVideo) {
       setCurrentTime((t) => Math.min(lesson.durationSec, t + 5));
     }
   }, [
+    isDirectVideo,
+    isEmbedVideo,
     isWatched,
-    isYoutube,
     lastGamepadEvent,
     lesson,
     lessons.length,
@@ -187,7 +193,17 @@ export const SmartboardModal: React.FC<SmartboardModalProps> = ({
               {lessons.map((item, idx) => {
                 const active = idx === safeIndex;
                 const watched = watchedVideoIds.includes(item.id);
-                const parsed = parseYouTubeUrl(item.youtubeUrl || '');
+                const parsed = parseVideoSourceUrl(
+                  item.youtubeUrl || item.customVideoUrl || ''
+                );
+                const sourceTag =
+                  parsed.kind === 'youtube'
+                    ? ' · YouTube'
+                    : parsed.kind === 'gdrive'
+                    ? ' · Google Drive'
+                    : parsed.kind === 'direct-video'
+                    ? ' · Video MP4'
+                    : '';
                 return (
                   <button
                     key={item.id}
@@ -206,7 +222,7 @@ export const SmartboardModal: React.FC<SmartboardModalProps> = ({
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="text-sky-600 dark:text-sky-400 font-medium">
                         {item.subject}
-                        {parsed.videoId ? ' · YouTube' : ''}
+                        {sourceTag}
                       </span>
                       {watched ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -231,23 +247,71 @@ export const SmartboardModal: React.FC<SmartboardModalProps> = ({
               <div className="aspect-video rounded-xl border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
                 Belum ada video pembelajaran di daftar.
               </div>
-            ) : isYoutube && ytParsed.embedUrl ? (
+            ) : videoParsed.kind === 'youtube' && videoParsed.embedUrl ? (
               <div className="aspect-video rounded-xl overflow-hidden bg-slate-950 border-4 border-slate-800 dark:border-slate-700 shadow-inner">
                 <iframe
-                  src={ytParsed.embedUrl}
+                  src={videoParsed.embedUrl}
                   title={lesson.title}
                   className="w-full h-full"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                 />
               </div>
-            ) : lesson.customVideoUrl ? (
+            ) : videoParsed.kind === 'gdrive' && videoParsed.embedUrl ? (
+              <div className="rounded-xl overflow-hidden bg-slate-950 border-4 border-slate-800 dark:border-slate-700 shadow-inner">
+                <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-300">
+                  <span className="font-semibold text-sky-400">
+                    Google Drive Video Player
+                  </span>
+                  {videoParsed.openUrl && (
+                    <a
+                      href={videoParsed.openUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-700 text-slate-200 hover:bg-slate-800"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Buka di Google Drive</span>
+                    </a>
+                  )}
+                </div>
+                <div className="aspect-video bg-slate-950">
+                  <iframe
+                    src={videoParsed.embedUrl}
+                    title={lesson.title}
+                    className="w-full h-full border-0"
+                    allow="autoplay; fullscreen"
+                    allowFullScreen
+                  />
+                </div>
+              </div>
+            ) : isDirectVideo && videoParsed.directVideoUrl ? (
               <div className="aspect-video rounded-xl overflow-hidden bg-slate-950 border-4 border-slate-800 dark:border-slate-700">
                 <video
-                  src={lesson.customVideoUrl}
+                  src={videoParsed.directVideoUrl}
                   controls
                   className="w-full h-full object-contain"
                 />
+              </div>
+            ) : videoParsed.kind === 'external' && videoParsed.openUrl ? (
+              <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    Tautan Video Eksternal
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Klik tombol di samping untuk membuka video di tab baru.
+                  </p>
+                </div>
+                <a
+                  href={videoParsed.openUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shrink-0"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span>Tonton Video</span>
+                </a>
               </div>
             ) : (
               <div className="rounded-xl overflow-hidden bg-slate-950 border-4 border-slate-800 text-slate-100">

@@ -149,6 +149,16 @@ export const MaterialBoardModal: React.FC<MaterialBoardModalProps> = ({
     );
   }, [activeModule]);
 
+  const externalDriveInfo = useMemo(() => {
+    if (!safeExternalUrl) return null;
+    return parsePdfOrDriveUrl(safeExternalUrl);
+  }, [safeExternalUrl]);
+
+  const linkPreviewEmbedUrl =
+    externalDriveInfo?.isGoogleDrive && externalDriveInfo.embedUrl
+      ? externalDriveInfo.embedUrl
+      : safeExternalUrl;
+
   // Reset fullscreen when switching modules
   useEffect(() => {
     setIsFullscreenViewer(false);
@@ -233,8 +243,8 @@ export const MaterialBoardModal: React.FC<MaterialBoardModalProps> = ({
   const fullscreenEmbedUrl =
     activeType === 'pdf' && pdfInfo?.isValidUrl
       ? pdfInfo.embedUrl
-      : activeType === 'tautan' && safeExternalUrl
-      ? safeExternalUrl
+      : activeType === 'tautan' && linkPreviewEmbedUrl
+      ? linkPreviewEmbedUrl
       : '';
 
   return (
@@ -568,10 +578,11 @@ export const MaterialBoardModal: React.FC<MaterialBoardModalProps> = ({
                           </button>
                         </div>
                         <iframe
-                          src={safeExternalUrl}
+                          src={linkPreviewEmbedUrl}
                           title={activeModule.title}
                           className="w-full h-[380px] border-0 bg-white"
                           sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                          allow="autoplay; fullscreen"
                           allowFullScreen
                         />
                       </div>

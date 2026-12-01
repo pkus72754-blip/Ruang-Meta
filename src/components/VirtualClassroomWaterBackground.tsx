@@ -207,8 +207,9 @@ export const VirtualClassroomWaterBackground: React.FC<
     let ambientTimer = 0;
 
     const renderScene = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
+      try {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
 
       if (!prefersReducedMotion) {
         ambientTimer += dt;
@@ -470,7 +471,10 @@ export const VirtualClassroomWaterBackground: React.FC<
       }
       ripplesRef.current = nextRipples;
 
-      ctx.restore();
+        ctx.restore();
+      } catch {
+        // Ignore transient 2D canvas drawing errors
+      }
 
       if (!prefersReducedMotion) {
         rafId = requestAnimationFrame(renderScene);

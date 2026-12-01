@@ -100,16 +100,35 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed === null || parsed === undefined) return fallback;
+    if (Array.isArray(fallback)) {
+      return (Array.isArray(parsed) ? parsed : fallback) as T;
+    }
+    if (typeof fallback === 'string') {
+      if (typeof parsed === 'string') return parsed as T;
+      if (typeof parsed === 'number' || typeof parsed === 'boolean') {
+        return String(parsed) as T;
+      }
+      return fallback;
+    }
+    if (typeof fallback === 'number') {
+      return (typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : fallback) as T;
+    }
+    if (typeof fallback === 'boolean') {
+      return (typeof parsed === 'boolean' ? parsed : fallback) as T;
+    }
+    return parsed as T;
   } catch {
     return fallback;
   }
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<ThemeMode>(() =>
-    loadFromStorage<ThemeMode>(STORAGE_KEYS.theme, 'dark')
-  );
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = loadFromStorage<string>(STORAGE_KEYS.theme, 'dark');
+    return saved === 'light' ? 'light' : 'dark';
+  });
   const [screen, setScreen] = useState<ScreenState>('cover');
   const [coverImportOpen, setCoverImportOpen] = useState(false);
 
@@ -126,16 +145,23 @@ export default function App() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [dbEpoch, setDbEpoch] = useState(0);
 
-  const [classroomName, setClassroomName] = useState<string>(() =>
-    loadFromStorage(STORAGE_KEYS.classroomName, DEFAULT_CLASSROOM_NAME)
-  );
+  const [classroomName, setClassroomName] = useState<string>(() => {
+    const saved = loadFromStorage(STORAGE_KEYS.classroomName, DEFAULT_CLASSROOM_NAME);
+    return String(saved || DEFAULT_CLASSROOM_NAME);
+  });
   const [teacherPin, setTeacherPin] = useState<string>(() => {
-    const saved = loadFromStorage<string>(STORAGE_KEYS.teacherPin, TEACHER_DEFAULT_PIN);
-    return saved === '1234' ? TEACHER_DEFAULT_PIN : saved;
+    const saved = String(
+      loadFromStorage<string>(STORAGE_KEYS.teacherPin, TEACHER_DEFAULT_PIN) ||
+        TEACHER_DEFAULT_PIN
+    ).trim();
+    return saved === '1234' || !saved ? TEACHER_DEFAULT_PIN : saved;
   });
   const [studentToken, setStudentToken] = useState<string>(() => {
-    const saved = loadFromStorage<string>(STORAGE_KEYS.studentToken, DEFAULT_STUDENT_TOKEN);
-    return (saved || DEFAULT_STUDENT_TOKEN).trim().toUpperCase();
+    const saved = String(
+      loadFromStorage<string>(STORAGE_KEYS.studentToken, DEFAULT_STUDENT_TOKEN) ||
+        DEFAULT_STUDENT_TOKEN
+    );
+    return (saved.trim() || DEFAULT_STUDENT_TOKEN).toUpperCase();
   });
 
   // Unique per-tab session participant ID for shared Ruang Meta ecosystem
@@ -200,17 +226,22 @@ export default function App() {
   });
 
   const [materials, setMaterials] = useState<ClassMaterialItem[]>(() =>
-    loadFromStorage(STORAGE_KEYS.materials, DEFAULT_MATERIALS)
+    loadFromStorage<ClassMaterialItem[]>(STORAGE_KEYS.materials, DEFAULT_MATERIALS).filter(
+      (m): m is ClassMaterialItem => Boolean(m && typeof m === 'object' && m.id && m.title)
+    )
   );
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>(() =>
-    loadFromStorage(STORAGE_KEYS.questions, DEFAULT_QUIZ_QUESTIONS)
+    loadFromStorage<QuizQuestion[]>(STORAGE_KEYS.questions, DEFAULT_QUIZ_QUESTIONS).filter(
+      (q): q is QuizQuestion =>
+        Boolean(q && typeof q === 'object' && q.id && q.question && Array.isArray(q.options))
+    )
   );
 
   // Derived Smartboard videos & Papan Materi items
   const videoLessons = useMemo(
     () =>
       materials
-        .filter((m) => m.contentType === 'video')
+        .filter((m) => m && m.contentType === 'video')
         .map(materialToVideoLesson),
     [materials]
   );
@@ -218,7 +249,7 @@ export default function App() {
   const learningModules = useMemo(
     () =>
       materials
-        .filter((m) => m.contentType !== 'video')
+        .filter((m) => m && m.contentType !== 'video')
         .map(materialToLearningModule),
     [materials]
   );
@@ -228,16 +259,24 @@ export default function App() {
     loadFromStorage(STORAGE_KEYS.studentXp, 0)
   );
   const [watchedVideoIds, setWatchedVideoIds] = useState<string[]>(() =>
-    loadFromStorage(STORAGE_KEYS.watchedVideos, [])
+    loadFromStorage<string[]>(STORAGE_KEYS.watchedVideos, []).filter(
+      (id): id is string => typeof id === 'string'
+    )
   );
   const [completedModuleIds, setCompletedModuleIds] = useState<string[]>(() =>
-    loadFromStorage(STORAGE_KEYS.completedModules, [])
+    loadFromStorage<string[]>(STORAGE_KEYS.completedModules, []).filter(
+      (id): id is string => typeof id === 'string'
+    )
   );
   const [claimedBonusIds, setClaimedBonusIds] = useState<string[]>(() =>
-    loadFromStorage(STORAGE_KEYS.claimedBonuses, [])
+    loadFromStorage<string[]>(STORAGE_KEYS.claimedBonuses, []).filter(
+      (id): id is string => typeof id === 'string'
+    )
   );
   const [quizHistory, setQuizHistory] = useState<QuizHistoryEntry[]>(() =>
-    loadFromStorage(STORAGE_KEYS.quizHistory, [])
+    loadFromStorage<QuizHistoryEntry[]>(STORAGE_KEYS.quizHistory, []).filter(
+      (h): h is QuizHistoryEntry => Boolean(h && typeof h === 'object' && h.id)
+    )
   );
   const [xpToasts, setXpToasts] = useState<XpToastItem[]>([]);
 
@@ -305,22 +344,26 @@ export default function App() {
 
       const uSettings = subscribeSettings((settingsDoc) => {
         if (settingsDoc && !cancelled) {
-          if (settingsDoc.classroomName) setClassroomName(settingsDoc.classroomName);
-          const rawToken = (settingsDoc.studentToken || '').trim().toUpperCase();
+          const safeClassroomName = String(settingsDoc.classroomName || '').trim();
+          if (safeClassroomName) setClassroomName(safeClassroomName);
+          const rawToken = String(settingsDoc.studentToken || '')
+            .trim()
+            .toUpperCase();
           const activeTokenValue = rawToken || DEFAULT_STUDENT_TOKEN;
           setStudentToken(activeTokenValue);
 
-          const needsPinMigration = settingsDoc.teacherPin === '1234';
+          const rawPin = String(settingsDoc.teacherPin || '').trim();
+          const needsPinMigration = rawPin === '1234';
           const needsTokenMigration = !rawToken;
-          if (settingsDoc.teacherPin) {
-            setTeacherPin(needsPinMigration ? TEACHER_DEFAULT_PIN : settingsDoc.teacherPin);
+          if (rawPin) {
+            setTeacherPin(needsPinMigration ? TEACHER_DEFAULT_PIN : rawPin);
           }
           if (needsPinMigration || needsTokenMigration) {
             void saveSettingsToDb({
-              classroomName: settingsDoc.classroomName || DEFAULT_CLASSROOM_NAME,
+              classroomName: safeClassroomName || DEFAULT_CLASSROOM_NAME,
               teacherPin: needsPinMigration
                 ? TEACHER_DEFAULT_PIN
-                : settingsDoc.teacherPin || TEACHER_DEFAULT_PIN,
+                : rawPin || TEACHER_DEFAULT_PIN,
               studentToken: activeTokenValue,
               seeded: true,
               updatedAt: Date.now(),

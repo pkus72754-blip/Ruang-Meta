@@ -88,7 +88,7 @@ export const CoverScreen: React.FC<CoverScreenProps> = ({
   const selectedSpawn =
     SPAWN_POINTS.find((s) => s.id === spawnId) ?? SPAWN_POINTS[0];
 
-  const activeToken = studentToken.trim().toUpperCase();
+  const activeToken = String(studentToken ?? '').trim().toUpperCase();
 
   const handleEnterStudent = () => {
     const trimmedName = name.trim();
@@ -139,7 +139,7 @@ export const CoverScreen: React.FC<CoverScreenProps> = ({
     const trimmedName = name.trim() || 'Pak Guru';
     const trimmedClass = className.trim() || classroomName;
 
-    if (pinInput.trim() !== teacherPin) {
+    if (pinInput.trim() !== String(teacherPin ?? '')) {
       setPinError('PIN Guru salah. Silakan periksa kembali PIN akses Guru.');
       return;
     }

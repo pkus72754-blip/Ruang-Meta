@@ -321,17 +321,29 @@ export function getFirebaseRuntimeInfo() {
 }
 
 export function saveCustomFirebaseConfig(cfg: FirebaseClientConfig): void {
-  localStorage.setItem(FORCE_OFFLINE_KEY, 'false');
-  localStorage.setItem(CUSTOM_FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
+  try {
+    localStorage.setItem(FORCE_OFFLINE_KEY, 'false');
+    localStorage.setItem(CUSTOM_FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
+  } catch {
+    // Ignore storage restrictions
+  }
 }
 
 export function clearCustomFirebaseConfig(): void {
-  localStorage.removeItem(CUSTOM_FIREBASE_CONFIG_KEY);
-  localStorage.setItem(FORCE_OFFLINE_KEY, 'false');
+  try {
+    localStorage.removeItem(CUSTOM_FIREBASE_CONFIG_KEY);
+    localStorage.setItem(FORCE_OFFLINE_KEY, 'false');
+  } catch {
+    // Ignore storage restrictions
+  }
 }
 
 export function setForceOfflineMode(forceOffline: boolean): void {
-  localStorage.setItem(FORCE_OFFLINE_KEY, forceOffline ? 'true' : 'false');
+  try {
+    localStorage.setItem(FORCE_OFFLINE_KEY, forceOffline ? 'true' : 'false');
+  } catch {
+    // Ignore storage restrictions
+  }
 }
 
 // --- Sanitization helpers matching firestore.rules & firebase-blueprint.json ---
@@ -505,8 +517,8 @@ export function subscribeSettings(
       }
     },
     (error) => {
+      console.warn('Firestore subscribeSettings error:', path, error);
       onError(error);
-      handleFirestoreError(error, OperationType.GET, path);
     }
   );
 }
@@ -523,12 +535,14 @@ export function subscribeMaterials(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items = snapshot.docs.map((d) => d.data() as ClassMaterialItem);
+      const items = snapshot.docs
+        .map((d) => d.data() as ClassMaterialItem)
+        .filter((m) => Boolean(m && typeof m === 'object' && m.id && m.title));
       onData(items);
     },
     (error) => {
+      console.warn('Firestore subscribeMaterials error:', error);
       onError(error);
-      handleFirestoreError(error, OperationType.LIST, COLLECTIONS.materi);
     }
   );
 }
@@ -545,12 +559,14 @@ export function subscribeQuizQuestions(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items = snapshot.docs.map((d) => d.data() as QuizQuestion);
+      const items = snapshot.docs
+        .map((d) => d.data() as QuizQuestion)
+        .filter((item) => Boolean(item && typeof item === 'object' && item.id && item.question));
       onData(items);
     },
     (error) => {
+      console.warn('Firestore subscribeQuizQuestions error:', error);
       onError(error);
-      handleFirestoreError(error, OperationType.LIST, COLLECTIONS.kuis);
     }
   );
 }
@@ -567,12 +583,14 @@ export function subscribeStudentScores(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items = snapshot.docs.map((d) => d.data() as QuizHistoryEntry);
+      const items = snapshot.docs
+        .map((d) => d.data() as QuizHistoryEntry)
+        .filter((item) => Boolean(item && typeof item === 'object' && item.id));
       onData(items);
     },
     (error) => {
+      console.warn('Firestore subscribeStudentScores error:', error);
       onError(error);
-      handleFirestoreError(error, OperationType.LIST, COLLECTIONS.nilai);
     }
   );
 }
